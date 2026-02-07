@@ -2,11 +2,11 @@ from fastapi import FastAPI
 
 from app.routers.auth_admin import router as auth_admin_router
 from app.routers.auth_manager import router as auth_manager_router
-from app.routers.bank_manager import router as bank_manager_router
+
 from app.routers.admin import router as admin_router
 from app.routers.loan_manager import router as loan_manager_router
+from app.routers.bank_manager import router as bank_manager_router
 from app.routers.loan_application import router as loan_router
-
 
 
 app = FastAPI(
@@ -38,9 +38,11 @@ Access to APIs is enforced using the **role claim inside the JWT**, not by the l
     version="1.0.0"
 )
 
+
 @app.get("/")
 async def root():
-    return {"message": "Welcome to the Loan Management System API"} 
+    return {"message": "Welcome to the Loan Management System API"}
+
 
 # =========================
 # AUTH ROUTERS
@@ -53,5 +55,5 @@ app.include_router(auth_manager_router)
 # =========================
 app.include_router(admin_router)
 app.include_router(loan_manager_router)
-app.include_router(loan_router)
 app.include_router(bank_manager_router)
+app.include_router(loan_router)

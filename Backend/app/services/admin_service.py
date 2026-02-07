@@ -5,10 +5,12 @@ from app.auth.password import hash_password
 from app.enums.role import Role
 from app.enums.loan import LoanApplicationStatus
 from app.schemas.loan_decision import LoanDecision
+
 from app.repositories.manager_repository import ManagerRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.loan_application_repository import LoanApplicationRepository
 from app.repositories.audit_log_repository import AuditLogRepository
+
 
 
 class AdminService:
