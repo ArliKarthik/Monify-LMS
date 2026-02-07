@@ -3,11 +3,12 @@ from bson import ObjectId
 
 from app.auth.password import hash_password
 from app.enums.role import Role
+from app.enums.loan import LoanApplicationStatus, LoanDecision
 from app.repositories.manager_repository import ManagerRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.loan_application_repository import LoanApplicationRepository
 from app.repositories.audit_log_repository import AuditLogRepository
-from app.enums.loan import LoanApplicationStatus
+
 
 class AdminService:
     def __init__(self):
@@ -51,7 +52,8 @@ class AdminService:
                 "phone": manager.get("phone"),
                 "role": manager.get("role"),
                 "status": manager.get("status"),
-                "created_at": manager.get("created_at")
+                "created_at": manager.get("created_at").isoformat()
+                if manager.get("created_at") else None
             })
 
         return managers
@@ -93,7 +95,8 @@ class AdminService:
                 "phone": user.get("phone"),
                 "kyc_status": user.get("kyc_status"),
                 "approval_status": user.get("approval_status"),
-                "created_at": user.get("created_at")
+                "created_at": user.get("created_at").isoformat()
+                if user.get("created_at") else None
             })
 
         return users
@@ -124,80 +127,74 @@ class AdminService:
         loans = []
 
         async for loan in cursor:
-            loan["_id"] = str(loan["_id"])
-            loan["user_id"] = str(loan["user_id"])
-            loans.append(loan)
+            loans.append({
+                "loan_id": str(loan["_id"]),
+                "user_id": str(loan["user_id"]),
+                "status": loan.get("status"),
+                "created_at": loan.get("created_at").isoformat()
+                if loan.get("created_at") else None
+            })
 
         return loans
 
     async def get_escalated_loans(self):
-        cursor = self.loan_repo.collection.find({"status": "ESCALATED"})
-        loans = []
+        cursor = self.loan_repo.collection.find(
+            {"status": LoanApplicationStatus.ESCALATED}
+        )
 
+        loans = []
         async for loan in cursor:
-            loan["_id"] = str(loan["_id"])
-            loan["user_id"] = str(loan["user_id"])
-            loans.append(loan)
+            loans.append({
+                "loan_id": str(loan["_id"]),
+                "user_id": str(loan["user_id"]),
+                "status": loan.get("status"),
+                "escalated_at": loan.get("escalated_at").isoformat()
+                if loan.get("escalated_at") else None
+            })
 
         return loans
 
+    # ========================
+    # ESCALATED LOAN DECISION (FIXED)
+    # ========================
     async def decide_escalated_loan(
         self,
         loan_id: str,
-        decision: str,
+        decision: LoanDecision,
         reason: str | None,
         admin_id: str
     ):
-        result = await self.loan_repo.collection.update_one(
+        loan = await self.loan_repo.get_by_id(loan_id)
+        if not loan:
+            raise ValueError("Loan not found")
+
+        if loan.get("status") != LoanApplicationStatus.ESCALATED:
+            raise ValueError("Loan is not in escalated state")
+
+        new_status = (
+            LoanApplicationStatus.ADMIN_APPROVED
+            if decision == LoanDecision.APPROVE
+            else LoanApplicationStatus.ADMIN_REJECTED
+        )
+
+        await self.loan_repo.collection.update_one(
             {"_id": ObjectId(loan_id)},
             {
                 "$set": {
-                    "status": decision,
+                    "status": new_status,
                     "admin_decision_reason": reason,
-                    "admin_decided_at": datetime.utcnow()
+                    "admin_decided_at": datetime.utcnow(),
+                    "admin_id": ObjectId(admin_id)
                 }
             }
         )
 
-        if result.matched_count == 0:
-            raise ValueError("Loan not found")
-
         await self.audit_repo.create({
             "actor_id": ObjectId(admin_id),
             "actor_role": "ADMIN",
-            "action": f"ESCALATED_LOAN_{decision}",
+            "action": f"ADMIN_{decision.value}",
             "entity_type": "LOAN",
             "entity_id": ObjectId(loan_id),
             "remarks": reason,
             "timestamp": datetime.utcnow()
         })
-
-
-
-
-    async def decide_escalated_loan(
-        self,
-        admin_id: str,
-        loan_id: str,
-        decision,
-        reason: str | None
-    ):
-        loan = await LoanApplicationRepository().find_by_id(loan_id)
-        if not loan:
-            raise ValueError("Loan not found")
-
-        if not loan.get("is_escalated"):
-            raise ValueError("Loan not escalated")
-
-        new_status = (
-            LoanApplicationStatus.APPROVED
-            if decision == "APPROVE"
-            else LoanApplicationStatus.REJECTED
-        )
-
-        await LoanApplicationRepository().update_decision(
-            loan_id,
-            new_status,
-            admin_id,
-            reason
-        )
