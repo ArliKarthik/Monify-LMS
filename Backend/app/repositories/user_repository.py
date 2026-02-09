@@ -72,5 +72,16 @@ class UserRepository:
             }
         )
 
-
-    
+    async def clear_deletion_request(self, user_id: str):
+        await self.collection.update_one(
+            {"_id": ObjectId(user_id)},
+            {
+                "$unset": {
+                    "deletion_requested": "",
+                    "deletion_requested_by": ""
+                },
+                "$set": {
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
