@@ -43,8 +43,12 @@ class AdminService:
 
         await self.manager_repo.create(manager_doc)
 
-    async def list_managers(self):
-        cursor = self.manager_repo.collection.find()
+    async def list_managers(self, status: str | None = None):
+        query = {}
+        if status:
+            query["status"] = status
+
+        cursor = self.manager_repo.collection.find(query)
         managers = []
 
         async for m in cursor:
@@ -59,6 +63,7 @@ class AdminService:
             })
 
         return managers
+
 
     async def update_manager(self, manager_id: str, payload: dict):
         result = await self.manager_repo.collection.update_one(
@@ -75,6 +80,16 @@ class AdminService:
         )
         if result.matched_count == 0:
             raise ValueError("Manager not found")
+        
+    async def enable_manager(self, manager_id: str):
+        result = await self.manager_repo.collection.update_one(
+            {"manager_id": manager_id},
+            {"$set": {"status": "ACTIVE", "updated_at": datetime.utcnow()}}
+        )
+
+        if result.matched_count == 0:
+            raise ValueError("Manager not found")
+
 
     async def delete_manager(self, manager_id: str):
         result = await self.manager_repo.collection.delete_one(
