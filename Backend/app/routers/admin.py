@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
 from app.services.admin_service import AdminService
@@ -15,9 +16,15 @@ service = AdminService()
 @router.get("/me")
 async def admin_me(auth: AuthContext = Depends(get_current_user)):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403, "Admin access required")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
 
-    return {"admin_id": auth.user_id, "role": "ADMIN"}
+    return {
+        "admin_id": auth.user_id,
+        "role": "ADMIN"
+    }
 
 # ========================
 # MANAGER MANAGEMENT
@@ -25,8 +32,13 @@ async def admin_me(auth: AuthContext = Depends(get_current_user)):
 @router.get("/managers")
 async def list_managers(auth: AuthContext = Depends(get_current_user)):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
     return await service.list_managers()
+
 
 @router.post("/managers")
 async def create_manager(
@@ -34,9 +46,14 @@ async def create_manager(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
     await service.create_manager(payload)
-    return {"message": "Manager created"}
+    return {"message": "Manager created successfully"}
+
 
 @router.put("/managers/{manager_id}")
 async def update_manager(
@@ -45,9 +62,14 @@ async def update_manager(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
     await service.update_manager(manager_id, payload)
-    return {"message": "Manager updated"}
+    return {"message": "Manager updated successfully"}
+
 
 @router.patch("/managers/{manager_id}/disable")
 async def disable_manager(
@@ -55,9 +77,14 @@ async def disable_manager(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
     await service.disable_manager(manager_id)
-    return {"message": "Manager disabled"}
+    return {"message": "Manager disabled successfully"}
+
 
 @router.delete("/managers/{manager_id}")
 async def delete_manager(
@@ -65,18 +92,27 @@ async def delete_manager(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
     await service.delete_manager(manager_id)
-    return {"message": "Manager deleted"}
+    return {"message": "Manager deleted successfully"}
 
 # ========================
-# USER OVERSIGHT
+# USER OVERSIGHT (ADMIN → MANAGER)
 # ========================
 @router.get("/users")
 async def list_users(auth: AuthContext = Depends(get_current_user)):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
     return await service.list_users()
+
 
 @router.post("/users/{user_id}/delete-request")
 async def request_user_deletion(
@@ -84,17 +120,28 @@ async def request_user_deletion(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
-    await service.request_user_deletion(user_id, auth.user_id)
-    return {"message": "Deletion requested"}
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    await service.request_user_deletion(
+        user_id=user_id,
+        admin_id=auth.user_id
+    )
+
+    return {"message": "User deletion request sent to bank manager"}
 
 # ========================
-# LOAN OVERSIGHT
+# LOAN OVERSIGHT (ESCALATED ONLY)
 # ========================
 @router.get("/loans")
 async def list_loans(auth: AuthContext = Depends(get_current_user)):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
 
     loans = await service.list_loans()
     return serialize_mongo(loans)
@@ -103,26 +150,13 @@ async def list_loans(auth: AuthContext = Depends(get_current_user)):
 @router.get("/loans/escalated")
 async def get_escalated_loans(auth: AuthContext = Depends(get_current_user)):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
 
     loans = await service.get_escalated_loans()
     return serialize_mongo(loans)
-
-@router.post("/loans/{loan_id}/escalated-decision")
-async def decide_escalated_loan(
-    loan_id: str,
-    payload: dict,
-    auth: AuthContext = Depends(get_current_user)
-):
-    if auth.role != Role.ADMIN:
-        raise HTTPException(403)
-    await service.decide_escalated_loan(
-        loan_id,
-        payload["decision"],
-        payload.get("reason"),
-        auth.user_id
-    )
-    return {"message": "Decision recorded"}
 
 
 @router.post("/loans/{loan_id}/decision")
@@ -132,7 +166,10 @@ async def decide_escalated_loan(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.ADMIN:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
 
     try:
         await service.decide_escalated_loan(
@@ -142,6 +179,9 @@ async def decide_escalated_loan(
             reason=payload.reason
         )
     except ValueError as e:
-        raise HTTPException(400, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
 
-    return {"message": "Admin decision applied"}
+    return {"message": "Admin decision applied to escalated loan"}
