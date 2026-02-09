@@ -12,7 +12,6 @@ from app.repositories.loan_application_repository import LoanApplicationReposito
 from app.repositories.audit_log_repository import AuditLogRepository
 
 
-
 class AdminService:
     def __init__(self):
         self.manager_repo = ManagerRepository()
@@ -44,22 +43,27 @@ class AdminService:
 
         await self.manager_repo.create(manager_doc)
 
-    async def list_managers(self):
-        cursor = self.manager_repo.collection.find()
+    async def list_managers(self, status: str | None = None):
+        query = {}
+        if status:
+            query["status"] = status
+
+        cursor = self.manager_repo.collection.find(query)
         managers = []
 
-        async for manager in cursor:
+        async for m in cursor:
             managers.append({
-                "manager_id": manager.get("manager_id"),
-                "name": manager.get("name"),
-                "phone": manager.get("phone"),
-                "role": manager.get("role"),
-                "status": manager.get("status"),
-                "created_at": manager.get("created_at").isoformat()
-                if manager.get("created_at") else None
+                "manager_id": m.get("manager_id"),
+                "name": m.get("name"),
+                "phone": m.get("phone"),
+                "role": m.get("role"),
+                "status": m.get("status"),
+                "created_at": m.get("created_at").isoformat()
+                if m.get("created_at") else None
             })
 
         return managers
+
 
     async def update_manager(self, manager_id: str, payload: dict):
         result = await self.manager_repo.collection.update_one(
@@ -76,6 +80,16 @@ class AdminService:
         )
         if result.matched_count == 0:
             raise ValueError("Manager not found")
+        
+    async def enable_manager(self, manager_id: str):
+        result = await self.manager_repo.collection.update_one(
+            {"manager_id": manager_id},
+            {"$set": {"status": "ACTIVE", "updated_at": datetime.utcnow()}}
+        )
+
+        if result.matched_count == 0:
+            raise ValueError("Manager not found")
+
 
     async def delete_manager(self, manager_id: str):
         result = await self.manager_repo.collection.delete_one(
@@ -91,33 +105,44 @@ class AdminService:
         cursor = self.user_repo.collection.find()
         users = []
 
-        async for user in cursor:
+        async for u in cursor:
             users.append({
-                "user_id": str(user["_id"]),
-                "name": user.get("name"),
-                "phone": user.get("phone"),
-                "kyc_status": user.get("kyc_status"),
-                "approval_status": user.get("approval_status"),
-                "created_at": user.get("created_at").isoformat()
-                if user.get("created_at") else None
+                "user_id": str(u["_id"]),
+                "name": u.get("name"),
+                "phone": u.get("phone"),
+                "kyc_status": u.get("kyc_status"),
+                "approval_status": u.get("approval_status"),
+                "deletion_requested": u.get("deletion_requested", False),
+                "created_at": u.get("created_at").isoformat()
+                if u.get("created_at") else None
             })
 
         return users
 
     async def request_user_deletion(self, user_id: str, admin_id: str):
+        if not ObjectId.is_valid(user_id):
+            raise ValueError("Invalid user ID")
+
         result = await self.user_repo.collection.update_one(
             {"_id": ObjectId(user_id)},
-            {"$set": {"delete_requested": True}}
+            {
+                "$set": {
+                    "deletion_requested": True,
+                    "deletion_requested_by": ObjectId(admin_id),
+                    "deletion_requested_at": datetime.utcnow()
+                }
+            }
         )
+
         if result.matched_count == 0:
             raise ValueError("User not found")
 
         await self.audit_repo.create({
-            "actor_id": ObjectId(admin_id),
+            "actor_id": admin_id,
             "actor_role": "ADMIN",
             "action": "USER_DELETE_REQUESTED",
             "entity_type": "USER",
-            "entity_id": ObjectId(user_id),
+            "entity_id": user_id,
             "remarks": None,
             "timestamp": datetime.utcnow()
         })
@@ -157,9 +182,6 @@ class AdminService:
 
         return loans
 
-    # ========================
-    # ESCALATED LOAN DECISION (FIXED)
-    # ========================
     async def decide_escalated_loan(
         self,
         loan_id: str,
@@ -172,7 +194,7 @@ class AdminService:
             raise ValueError("Loan not found")
 
         if loan.get("status") != LoanApplicationStatus.ESCALATED:
-            raise ValueError("Loan is not in escalated state")
+            raise ValueError("Loan is not escalated")
 
         new_status = (
             LoanApplicationStatus.ADMIN_APPROVED
@@ -193,11 +215,11 @@ class AdminService:
         )
 
         await self.audit_repo.create({
-            "actor_id": ObjectId(admin_id),
+            "actor_id": admin_id,
             "actor_role": "ADMIN",
             "action": f"ADMIN_{decision.value}",
             "entity_type": "LOAN",
-            "entity_id": ObjectId(loan_id),
+            "entity_id": loan_id,
             "remarks": reason,
             "timestamp": datetime.utcnow()
         })

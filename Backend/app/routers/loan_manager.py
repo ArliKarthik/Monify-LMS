@@ -1,6 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
+from app.enums.loan import SystemDecision
 from app.schemas.loan_decision import (
     LoanDecisionRequest,
     LoanFinalizeRequest,
@@ -8,7 +11,6 @@ from app.schemas.loan_decision import (
     LoanAutoDecisionRequest
 )
 from app.services.loan_manager_service import LoanManagerService
-from app.enums.loan import SystemDecision
 
 router = APIRouter(
     prefix="/manager/loan",
@@ -18,31 +20,36 @@ router = APIRouter(
 service = LoanManagerService()
 
 # =========================
-# LIST LOANS
+# LIST LOAN APPLICATIONS
 # =========================
 @router.get("/applications")
 async def view_loans(
-    system_decision: SystemDecision | None = None,
+    system_decision: Optional[SystemDecision] = None,
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(403)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
 
     return await service.list_loans(system_decision)
 
-
 # =========================
-# FINALIZABLE (STATIC ROUTE → MUST BE ABOVE {loan_id})
+# FINALIZABLE LOANS
+# (static route → must be above {loan_id})
 # =========================
 @router.get("/applications/finalizable")
 async def get_finalizable_loans(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
 
     return await service.list_loans_ready_for_finalization()
-
 
 # =========================
 # MANUAL DECISION
@@ -54,7 +61,10 @@ async def decide_loan(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
 
     try:
         await service.decide_loan(
@@ -71,32 +81,36 @@ async def decide_loan(
 
     return {"message": f"Loan {payload.decision.lower()}ed successfully"}
 
-
 # =========================
-# AUTO DECISION
+# AUTO DECISION CONFIRMATION
 # =========================
 @router.post("/applications/{loan_id}/auto-decision")
-async def auto_decision(
+async def confirm_auto_decision(
     loan_id: str,
     payload: LoanAutoDecisionRequest,
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
 
     if payload.system_decision == SystemDecision.AUTO_APPROVED:
         await service.confirm_auto_approved(loan_id, auth.user_id)
         return {"message": "Loan auto-approved successfully"}
 
-    elif payload.system_decision == SystemDecision.AUTO_REJECTED:
+    if payload.system_decision == SystemDecision.AUTO_REJECTED:
         await service.confirm_auto_rejected(loan_id, auth.user_id)
         return {"message": "Loan auto-rejected successfully"}
 
-    raise HTTPException(status_code=400, detail="Invalid system decision")
-
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Invalid system decision"
+    )
 
 # =========================
-# ESCALATION
+# ESCALATION (MANAGER → ADMIN)
 # =========================
 @router.post("/applications/{loan_id}/escalate")
 async def escalate_loan(
@@ -105,32 +119,36 @@ async def escalate_loan(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
 
     await service.escalate_to_admin(
         loan_id=loan_id,
-        reason=payload.reason,
-        manager_id=auth.user_id
+        manager_id=auth.user_id,
+        reason=payload.reason
     )
 
-    return {"message": "Loan escalated to admin"}
-
+    return {"message": "Loan escalated to admin for final decision"}
 
 # =========================
-# ESCALATED LOANS
+# VIEW ESCALATED LOANS
 # =========================
 @router.get("/applications/escalated")
 async def get_escalated_loans(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
 
     return await service.list_escalated_loans()
 
-
 # =========================
-# FINALIZE
+# FINALIZATION
 # =========================
 @router.post("/applications/{loan_id}/finalize")
 async def finalize_loan(
@@ -139,7 +157,10 @@ async def finalize_loan(
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
 
     try:
         await service.finalize_loan(
@@ -149,6 +170,9 @@ async def finalize_loan(
             tenure_months=payload.tenure_months
         )
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
 
     return {"message": "Loan finalized successfully"}
