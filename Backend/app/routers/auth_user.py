@@ -9,7 +9,6 @@ from app.schemas.auth_user import (
 from app.services.user_service import UserService
 
 router = APIRouter(
-    prefix="/auth/user",
     tags=["Auth - User"]
 )
 
@@ -22,17 +21,6 @@ service = UserService()
     "/register",
     response_model=UserRegisterResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="User Registration",
-    description="""
-Register a new user with:
-- Name
-- Phone number
-- Aadhaar number (unique)
-- Password
-
-User will be created in **PENDING** state.
-Bank Manager approval + KYC are required before loan access.
-"""
 )
 async def register_user(payload: UserRegisterRequest):
     try:
@@ -49,21 +37,12 @@ async def register_user(payload: UserRegisterRequest):
     )
 
 # =========================
-# USER LOGIN (FINAL)
-# Aadhaar + Password  OR  DigiPIN only
+# USER LOGIN
 # =========================
 @router.post(
     "/login",
     response_model=TokenResponse,
     status_code=status.HTTP_200_OK,
-    summary="User Login (Aadhaar + Password OR DigiPIN)",
-    description="""
-Login options:
-1. Aadhaar + Password
-2. DigiPIN only (easy login)
-
-Phone-based login is NOT supported.
-"""
 )
 async def login_user(payload: UserLoginRequest):
     try:
