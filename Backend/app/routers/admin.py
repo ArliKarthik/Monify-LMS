@@ -30,14 +30,18 @@ async def admin_me(auth: AuthContext = Depends(get_current_user)):
 # MANAGER MANAGEMENT
 # ========================
 @router.get("/managers")
-async def list_managers(auth: AuthContext = Depends(get_current_user)):
+async def list_managers(
+    status: str | None = None,
+    auth: AuthContext = Depends(get_current_user)
+):
     if auth.role != Role.ADMIN:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin access required"
         )
 
-    return await service.list_managers()
+    return await service.list_managers(status)
+
 
 
 @router.post("/managers")
@@ -84,6 +88,21 @@ async def disable_manager(
 
     await service.disable_manager(manager_id)
     return {"message": "Manager disabled successfully"}
+
+@router.patch("/managers/{manager_id}/enable")
+async def enable_manager(
+    manager_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    await service.enable_manager(manager_id)
+    return {"message": "Manager enabled successfully"}
+
 
 
 @router.delete("/managers/{manager_id}")
