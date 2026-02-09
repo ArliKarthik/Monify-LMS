@@ -1,17 +1,66 @@
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, field_validator
 from app.enums.loan import LoanType,LoanApplicationStatus,SystemDecision
 from typing import Optional
+
+
+from pydantic import BaseModel, Field, HttpUrl, field_validator
+from app.enums.loan import LoanType
+
 class LoanApplicationCreateRequest(BaseModel):
     loan_type: LoanType
-    loan_amount: float
-    tenure_months: int
-    reason: str
+
+    loan_amount: float = Field(
+        ...,
+        gt=0,
+        le=5_000_000,
+        description="Loan amount must be > 0 and <= 50 lakhs"
+    )
+
+    tenure_months: int = Field(
+        ...,
+        ge=1,
+        le=360,
+        description="Tenure must be between 1 and 360 months"
+    )
+
+    reason: str = Field(
+        ...,
+        min_length=10,
+        description="Reason must be meaningful"
+    )
+
     income_slip_url: HttpUrl
 
-    monthly_income: float
-    occupation: str
-    pending_emis: int = 0
-    previous_loans: int = 0
+    monthly_income: float = Field(
+        ...,
+        gt=0,
+        description="Monthly income must be positive"
+    )
+
+    occupation: str = Field(
+        ...,
+        min_length=2
+    )
+
+    pending_emis: int = Field(
+        default=0,
+        ge=0
+    )
+
+    previous_loans: int = Field(
+        default=0,
+        ge=0
+    )
+
+    @field_validator("occupation")
+    @classmethod
+    def normalize_occupation(cls, value: str):
+        value = value.strip()
+        if not value:
+            raise ValueError("Occupation cannot be empty")
+        return value
+
+
 class LoanApplicationResponse(BaseModel):
     loan_id: str
     status: str

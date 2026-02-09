@@ -3,9 +3,15 @@ from typing import Optional
 
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
+
 from app.schemas.user_decision import UserApprovalDecisionRequest
-from app.schemas.user_delete import UserDeleteRequest
+from app.schemas.user_delete import (
+    UserDeleteRequest,
+    UserDeleteDecisionRequest
+)
+
 from app.services.bank_manager_service import BankManagerService
+
 
 router = APIRouter(
     prefix="/manager/bank",
@@ -14,9 +20,9 @@ router = APIRouter(
 
 service = BankManagerService()
 
-# ========================
+# ======================================================
 # USER LIST (WITH DELETION VISIBILITY)
-# ========================
+# ======================================================
 @router.get("/users")
 async def list_users(
     approval_status: Optional[str] = Query(None),
@@ -36,9 +42,10 @@ async def list_users(
         deletion_requested=deletion_requested
     )
 
-# ========================
+
+# ======================================================
 # USER DETAILS
-# ========================
+# ======================================================
 @router.get("/users/{user_id}")
 async def get_user_details(
     user_id: str,
@@ -55,9 +62,10 @@ async def get_user_details(
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
-# ========================
+
+# ======================================================
 # USER KYC REVIEW
-# ========================
+# ======================================================
 @router.get("/users/{user_id}/kyc")
 async def review_user_kyc(
     user_id: str,
@@ -74,9 +82,10 @@ async def review_user_kyc(
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
-# ========================
+
+# ======================================================
 # USER APPROVAL / REJECTION
-# ========================
+# ======================================================
 @router.post("/users/{user_id}/decision")
 async def decide_user(
     user_id: str,
@@ -102,11 +111,14 @@ async def decide_user(
             detail=str(e)
         )
 
-    return {"message": f"User {payload.decision.lower()}ed successfully"}
+    return {
+        "message": f"User {payload.decision.value.lower()} successfully"
+    }
 
-# ========================
-# USER DELETION (ADMIN → MANAGER)
-# ========================
+
+# ======================================================
+# USER DELETION (DIRECT EXECUTION BY BANK MANAGER)
+# ======================================================
 @router.post("/users/{user_id}/delete")
 async def delete_user(
     user_id: str,
@@ -131,4 +143,35 @@ async def delete_user(
             detail=str(e)
         )
 
-    return {"message": "User deleted as per admin request"}
+    return {"message": "User deleted successfully"}
+
+
+# ======================================================
+# ADMIN → MANAGER USER DELETION ESCALATION
+# ======================================================
+@router.post("/users/{user_id}/delete/decision")
+async def handle_user_deletion_escalation(
+    user_id: str,
+    payload: UserDeleteDecisionRequest,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.BANK_MANAGER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bank Manager access required"
+        )
+
+    try:
+        await service.handle_user_deletion_escalation(
+            manager_id=auth.user_id,
+            user_id=user_id,
+            decision=payload.decision,
+            reason=payload.reason
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    return {"message": "Deletion escalation processed"}

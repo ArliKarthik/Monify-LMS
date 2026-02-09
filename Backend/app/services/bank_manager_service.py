@@ -7,6 +7,7 @@ from app.repositories.loan_application_repository import LoanApplicationReposito
 
 from app.enums.user import KYCStatus, UserApprovalStatus
 from app.schemas.user_decision import UserDecision
+from app.schemas.user_delete import DeleteDecision
 
 
 class BankManagerService:
@@ -29,10 +30,10 @@ class BankManagerService:
         if not user:
             raise ValueError("User not found")
 
-        if user["kyc_status"] != KYCStatus.COMPLETED:
+        if user.get("kyc_status") != KYCStatus.COMPLETED:
             raise ValueError("KYC not completed")
 
-        if user["approval_status"] != UserApprovalStatus.PENDING:
+        if user.get("approval_status") != UserApprovalStatus.PENDING:
             raise ValueError("User already processed")
 
         if decision == UserDecision.REJECT and not reason:
@@ -61,7 +62,7 @@ class BankManagerService:
         })
 
     # ========================
-    # LIST USERS (SAFE JSON)
+    # LIST USERS
     # ========================
     async def list_users(
         self,
@@ -86,12 +87,7 @@ class BankManagerService:
                 "is_minor": user.get("is_minor", False),
                 "aadhaar": user.get("aadhaar"),
                 "deletion_requested": user.get("deletion_requested", False),
-                "deletion_requested_by": (
-                    str(user["deletion_requested_by"])
-                    if user.get("deletion_requested_by")
-                    else None
-                ),
-                "created_at": user["created_at"].isoformat()
+                "created_at": user.get("created_at").isoformat()
                 if user.get("created_at") else None
             })
 
@@ -114,12 +110,11 @@ class BankManagerService:
             "is_minor": user.get("is_minor", False),
             "aadhaar": user.get("aadhaar"),
             "pan": user.get("pan"),
-            "dob": user["dob"].isoformat() if user.get("dob") else None,
+            "dob": user.get("dob").isoformat() if user.get("dob") else None,
             "gender": user.get("gender"),
             "occupation": user.get("occupation"),
             "address": user.get("address"),
-            "deletion_requested": user.get("deletion_requested", False),
-            "created_at": user["created_at"].isoformat(),
+            "created_at": user.get("created_at").isoformat(),
             "updated_at": user.get("updated_at").isoformat()
             if user.get("updated_at") else None
         }
@@ -129,14 +124,13 @@ class BankManagerService:
     # ========================
     async def get_user_kyc_details(self, user_id: str):
         user = await self.user_repo.find_by_id(user_id)
-
         if not user:
             raise ValueError("User not found")
 
-        if user["kyc_status"] != KYCStatus.COMPLETED:
+        if user.get("kyc_status") != KYCStatus.COMPLETED:
             raise ValueError("KYC not completed")
 
-        if user["approval_status"] == UserApprovalStatus.DELETED:
+        if user.get("approval_status") == UserApprovalStatus.DELETED:
             raise ValueError("User is deleted")
 
         return {
@@ -146,28 +140,36 @@ class BankManagerService:
             "kyc": {
                 "aadhaar": user.get("aadhaar"),
                 "pan": user.get("pan"),
-                "dob": user["dob"].isoformat() if user.get("dob") else None,
+                "dob": user.get("dob").isoformat() if user.get("dob") else None,
                 "gender": user.get("gender"),
                 "occupation": user.get("occupation"),
                 "address": user.get("address")
             },
             "approval_status": user.get("approval_status"),
             "approved_by_manager_id": (
-                str(user["approved_by_manager_id"])
+                str(user.get("approved_by_manager_id"))
                 if user.get("approved_by_manager_id") else None
             ),
-            "created_at": user["created_at"].isoformat()
+            "created_at": user.get("created_at").isoformat()
         }
 
     # ========================
-    # USER DELETION
+    # DIRECT USER DELETION
     # ========================
-    async def delete_user(self, manager_id: str, user_id: str, reason: str):
+    async def delete_user(
+        self,
+        manager_id: str,
+        user_id: str,
+        reason: str
+    ):
+        if not reason:
+            raise ValueError("Deletion reason is mandatory")
+
         user = await self.user_repo.find_by_id(user_id)
         if not user:
             raise ValueError("User not found")
 
-        if user["approval_status"] == UserApprovalStatus.DELETED:
+        if user.get("approval_status") == UserApprovalStatus.DELETED:
             raise ValueError("User already deleted")
 
         active_loans = await self.loan_repo.count_active_loans(user_id)
@@ -183,6 +185,53 @@ class BankManagerService:
             "actor_id": manager_id,
             "actor_role": "BANK_MANAGER",
             "action": "USER_DELETED",
+            "entity_type": "USER",
+            "entity_id": user_id,
+            "remarks": reason,
+            "timestamp": datetime.utcnow()
+        })
+
+    # ========================
+    # ADMIN → MANAGER DELETION ESCALATION
+    # ========================
+    async def handle_user_deletion_escalation(
+        self,
+        manager_id: str,
+        user_id: str,
+        decision: DeleteDecision,
+        reason: Optional[str]
+    ):
+        user = await self.user_repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        if not user.get("deletion_requested", False):
+            raise ValueError("No deletion request found for this user")
+
+        if decision == DeleteDecision.APPROVE and not reason:
+            raise ValueError("Reason is mandatory for deletion approval")
+
+        if decision == DeleteDecision.APPROVE:
+            active_loans = await self.loan_repo.count_active_loans(user_id)
+            if active_loans > 0:
+                raise ValueError("User has active loans")
+
+            await self.user_repo.soft_delete_user(
+                user_id=user_id,
+                deleted_by=manager_id
+            )
+
+            await self.user_repo.clear_deletion_request(user_id)
+            action = "USER_DELETE_APPROVED"
+
+        else:
+            await self.user_repo.clear_deletion_request(user_id)
+            action = "USER_DELETE_REJECTED"
+
+        await self.audit_repo.create({
+            "actor_id": manager_id,
+            "actor_role": "BANK_MANAGER",
+            "action": action,
             "entity_type": "USER",
             "entity_id": user_id,
             "remarks": reason,
