@@ -167,7 +167,7 @@ class AdminService:
 
     async def get_escalated_loans(self):
         cursor = self.loan_repo.collection.find(
-            {"status": LoanApplicationStatus.ESCALATED}
+            {"escalated": True}
         )
 
         loans = []
@@ -176,30 +176,33 @@ class AdminService:
                 "loan_id": str(loan["_id"]),
                 "user_id": str(loan["user_id"]),
                 "status": loan.get("status"),
+                "system_decision": loan.get("system_decision"),
+                "escalated_reason": loan.get("escalated_reason"),
                 "escalated_at": loan.get("escalated_at").isoformat()
                 if loan.get("escalated_at") else None
             })
 
         return loans
 
+
     async def decide_escalated_loan(
-        self,
-        loan_id: str,
-        decision: LoanDecision,
-        reason: str | None,
-        admin_id: str
-    ):
-        loan = await self.loan_repo.get_by_id(loan_id)
+    self,
+    loan_id: str,
+    decision: LoanDecision,
+    reason: str | None,
+    admin_id: str
+):
+        loan = await self.loan_repo.find_by_id(loan_id)
         if not loan:
             raise ValueError("Loan not found")
 
-        if loan.get("status") != LoanApplicationStatus.ESCALATED:
-            raise ValueError("Loan is not escalated")
+        if not loan.get("escalated", False):
+            raise ValueError("Loan is not escalated to admin")
 
         new_status = (
-            LoanApplicationStatus.ADMIN_APPROVED
+            LoanApplicationStatus.APPROVED
             if decision == LoanDecision.APPROVE
-            else LoanApplicationStatus.ADMIN_REJECTED
+            else LoanApplicationStatus.REJECTED
         )
 
         await self.loan_repo.collection.update_one(
@@ -209,7 +212,8 @@ class AdminService:
                     "status": new_status,
                     "admin_decision_reason": reason,
                     "admin_decided_at": datetime.utcnow(),
-                    "admin_id": ObjectId(admin_id)
+                    "admin_id": ObjectId(admin_id),
+                    "escalated": False  # 🔒 close escalation
                 }
             }
         )
@@ -218,7 +222,7 @@ class AdminService:
             "actor_id": admin_id,
             "actor_role": "ADMIN",
             "action": f"ADMIN_{decision.value}",
-            "entity_type": "LOAN",
+            "entity_type": "LOAN_APPLICATION",
             "entity_id": loan_id,
             "remarks": reason,
             "timestamp": datetime.utcnow()
