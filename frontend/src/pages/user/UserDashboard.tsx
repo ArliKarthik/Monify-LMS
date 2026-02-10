@@ -75,7 +75,17 @@ const UserDashboard = () => {
     loadDashboard();
   }, []);
 
+  useEffect(() => {
+    if (sidebar) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
 
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [sidebar]);
 
   /* ===================== LOADING / ERROR ===================== */
 
@@ -189,15 +199,15 @@ const UserDashboard = () => {
 
       {/* Sidebar */}
       {sidebar && (
-        <div className="fixed inset-0 z-40">
+        <div>
           {/* Overlay */}
           <div
-            className="absolute inset-0 bg-black/40"
+            className="fixed inset-0 bg-black/40 z-[90]"
             onClick={() => setSidebar(null)}
           />
 
           {/* Panel */}
-          <div className="fixed right-0 top-0 h-screen w-[600px] bg-white shadow-xl p-6 overflow-y-auto z-50">
+          <div className="fixed right-0 top-0 h-screen w-[600px] bg-white shadow-xl p-6 overflow-y-auto z-[100]">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-lg font-semibold">
                 {sidebar === "apply" ? "Apply for Loan" : "EMI Schedule"}
@@ -218,6 +228,7 @@ const UserDashboard = () => {
             {sidebar === "emi" && hasLoan && (
               <EmiSchedule
                 user={user}
+                loan={loan}
                 transactions={[]}
                 onPayEmi={() => {}}
                 onPayFine={() => {}}

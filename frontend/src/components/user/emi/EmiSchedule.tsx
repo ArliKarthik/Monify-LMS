@@ -5,16 +5,27 @@ import type { User } from "../../../types/user";
 
 interface Props {
   user: User;
+  loan: {
+    loanAmount: number;
+    emiTotal: number;
+    emiPaid: number;
+  };
   transactions: Transaction[];
   onPayEmi: (emiTxnId: string) => void;
   onPayFine: (fineTxnId: string) => void;
 }
 
+const EmiSchedule = ({
+  user,
+  loan,
+  transactions,
+  onPayEmi,
+  onPayFine,
+}: Props) => {
 
-const EmiSchedule = ({ user, transactions, onPayEmi, onPayFine }: Props) => {
-  const safeTotalEmi = user.emiTotal ?? 0;
-  const safePaidEmi = user.emiPaid ?? 0;
-  const safeLoanAmount = user.loanAmount ?? 0;
+  const safeTotalEmi = loan.emiTotal ?? 0;
+  const safePaidEmi = loan.emiPaid ?? 0;
+  const safeLoanAmount = loan.loanAmount ?? 0;
 
   const totalEmi = safeTotalEmi;
   const paidEmi = safePaidEmi;
