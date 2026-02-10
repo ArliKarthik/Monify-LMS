@@ -8,17 +8,34 @@ interface Props {
   onClose: () => void;
 }
 
+// helper to shorten long IDs
+const shortId = (id?: string) =>
+  id ? `${id.slice(0, 6)}...${id.slice(-4)}` : "—";
+
 const UserDetailsModal = ({ user, onClose }: Props) => {
   const [tab, setTab] = useState<"personal" | "loan" | "admin">("personal");
 
   return (
     <div className="fixed inset-0 bg-black/30 flex justify-end z-50">
       <div className="w-[600px] bg-white p-6 relative overflow-y-auto max-h-screen">
-        <button onClick={onClose} className="absolute top-4 right-4">✕</button>
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 text-lg"
+        >
+          ✕
+        </button>
 
         <h2 className="text-lg font-bold">{user.name}</h2>
-        <p className="text-sm text-gray-500">{user.userId}</p>
 
+        {/* Shortened ID with hover */}
+        <p
+          className="text-sm text-gray-500"
+          title={user.userId}
+        >
+          {shortId(user.userId)}
+        </p>
+
+        {/* Tabs */}
         <div className="flex gap-4 mt-4 border-b">
           <Tab label="Personal" active={tab === "personal"} onClick={() => setTab("personal")} />
           <Tab label="Loan & Financial" active={tab === "loan"} onClick={() => setTab("loan")} />
@@ -41,7 +58,9 @@ interface TabProps {
 
 const Tab = ({ label, active, onClick }: TabProps) => (
   <button
-    className={`pb-2 ${active ? "border-b-2 border-green-600 text-green-600" : ""}`}
+    className={`pb-2 font-medium ${
+      active ? "border-b-2 border-green-600 text-green-600" : "text-gray-500"
+    }`}
     onClick={onClick}
   >
     {label}
@@ -49,57 +68,44 @@ const Tab = ({ label, active, onClick }: TabProps) => (
 );
 
 const PersonalTab = ({ user }: { user: User }) => (
-  <div className="mt-6 space-y-4 rounded">
-    <p><strong>Phone:</strong> {user.phone}</p>
-    <p><strong>Aadhaar:</strong> {user.aadhaar}</p>
-    <p><strong>PAN:</strong> {user.pan}</p>
-    <p><strong>DOB:</strong> {user.dob}</p>
-    <p><strong>Gender:</strong> {user.gender}</p>
-    <p><strong>Occupation:</strong> {user.occupation}</p>
-    <p><strong>Address:</strong> {user.address}</p>
-    <p><strong>Nominee:</strong> {user.nomineeName} ({user.nomineeRelation})</p>
+  <div className="mt-6 space-y-3">
+    <p><strong>Phone:</strong> {user.phone ?? "—"}</p>
+    <p><strong>KYC Status:</strong> {user.kycStatus ?? "—"}</p>
+    <p><strong>Account Status:</strong> {user.accountStatus ?? "—"}</p>
+    <p>
+      <strong>Deletion Requested:</strong>{" "}
+      {user.deletionRequested ? "Yes" : "No"}
+    </p>
+    <p>
+      <strong>Created At:</strong>{" "}
+      {user.createdAt
+        ? new Date(user.createdAt).toLocaleString()
+        : "—"}
+    </p>
   </div>
 );
 
 const LoanTab = ({ user }: { user: User }) => {
-  // ✅ FRONTEND-DERIVED TRANSACTIONS
+  const loanAmount = user.loanAmount ?? 0;
+  const loanStatus = user.loanStatus ?? "NO_LOAN";
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-6 space-y-4">
       <div className="p-4 border rounded bg-blue-100">
         <p className="text-sm">Loan Amount</p>
         <p className="text-xl font-bold">
-          ₹{user.loanAmount.toLocaleString()}
+          ₹{loanAmount.toLocaleString()}
         </p>
       </div>
 
-      <div className="p-4 border rounded bg-purple-100">
-        <p className="text-sm">CIBIL Score</p>
-        <p className="text-xl font-bold">{user.cibilScore}</p>
+      <div className="p-4 border rounded bg-gray-100">
+        <p className="text-sm">Loan Status</p>
+        <p className="font-semibold">{loanStatus}</p>
       </div>
 
-      <div className="p-4 border rounded bg-red-100">
-        <strong>
-          EMI Status: {user.emiPaid}/{user.emiTotal} paid
-        </strong>
-      </div>
-
-      <div className="mt-4 border rounded p-4 bg-gray-50">
-      <h4 className="font-semibold mb-3">User Activity Overview</h4>
-
-      <ul className="space-y-2 text-sm">
-        <li>• Loan Amount: ₹{user.loanAmount.toLocaleString()}</li>
-        <li>• CIBIL Score: {user.cibilScore}</li>
-        <li>• EMI Progress: {user.emiPaid}/{user.emiTotal} paid</li>
-        <li>• Loan Status: {user.loanStatus ?? "Not available"}</li>
-      </ul>
-
-      <p className="mt-3 text-xs text-gray-500">
-        Transaction history is not available because the system
-        does not yet record financial transactions.
+      <p className="text-xs text-gray-500">
+        Detailed loan & transaction data is not available yet.
       </p>
-    </div>
-
     </div>
   );
 };

@@ -1,15 +1,15 @@
 import { useState } from "react";
-import type { Manager } from "../../../types/manager";
+import type { CreateManagerPayload } from "../../../types/manager";
 
 interface Props {
   onClose: () => void;
-  onRegister: (manager: Manager) => void;
+  onRegister: (manager: CreateManagerPayload) => void;
 }
 
 const RegisterManagerModal = ({ onClose, onRegister }: Props) => {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [role, setRole] = useState<Manager["role"]>("LOAN_MANAGER");
+  const [role, setRole] = useState<CreateManagerPayload["role"]>("LOAN_MANAGER");
   const [managerId, setManagerId] = useState("");
   const [password, setPassword] = useState("");
 
@@ -25,11 +25,11 @@ const RegisterManagerModal = ({ onClose, onRegister }: Props) => {
     }
 
     onRegister({
-      id: managerId,
+      manager_id: managerId,
       name,
       phone,
       role,
-      status: "ACTIVE",
+      password,
     });
 
     onClose();
@@ -82,7 +82,7 @@ const RegisterManagerModal = ({ onClose, onRegister }: Props) => {
           <select
             value={role}
             onChange={(e) =>
-              setRole(e.target.value as Manager["role"])
+              setRole(e.target.value as CreateManagerPayload["role"])
             }
             className="w-full border-2 rounded hover:border-green-300 px-3 py-2 mt-1"
           >

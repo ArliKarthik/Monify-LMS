@@ -12,12 +12,18 @@ interface Props {
 
 
 const EmiSchedule = ({ user, transactions, onPayEmi, onPayFine }: Props) => {
-  const totalEmi = user.emiTotal;
-  const paidEmi = user.emiPaid;
-  const pendingEmi = totalEmi - paidEmi;
+  const safeTotalEmi = user.emiTotal ?? 0;
+  const safePaidEmi = user.emiPaid ?? 0;
+  const safeLoanAmount = user.loanAmount ?? 0;
 
-  // mock EMI amount (derived from loan)
-  const emiAmount = Math.round(user.loanAmount / user.emiTotal);
+  const totalEmi = safeTotalEmi;
+  const paidEmi = safePaidEmi;
+  const pendingEmi = Math.max(0, safeTotalEmi - safePaidEmi);
+
+  const emiAmount =
+    safeTotalEmi > 0
+      ? Math.round(safeLoanAmount / safeTotalEmi)
+      : 0;
 
   // filter EMI transactions for this user
   const emiTransactions = transactions.filter(
@@ -37,7 +43,6 @@ const EmiSchedule = ({ user, transactions, onPayEmi, onPayFine }: Props) => {
         t.type === "FINE" &&
         t.status === "PENDING"
     );
-
 
 
   return (
@@ -61,7 +66,7 @@ const EmiSchedule = ({ user, transactions, onPayEmi, onPayFine }: Props) => {
                 Pending Penalty
             </p>
             <p className="font-semibold">
-                ₹{pendingFine.amount.toLocaleString()}
+                ₹{(pendingFine?.amount ?? 0).toLocaleString()}
             </p>
             </div>
 
@@ -119,7 +124,7 @@ const EmiSchedule = ({ user, transactions, onPayEmi, onPayFine }: Props) => {
               EMI Amount
             </p>
             <p className="font-semibold">
-              ₹{nextEmi.amount.toLocaleString()}
+              ₹{(nextEmi?.amount ?? 0).toLocaleString()}
             </p>
           </div>
 
@@ -140,9 +145,6 @@ const EmiSchedule = ({ user, transactions, onPayEmi, onPayFine }: Props) => {
                     Please clear the pending penalty before paying the EMI.
                 </p>
                 )}
-
-
-
         </div>
       )}
     </div>

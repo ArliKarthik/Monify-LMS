@@ -59,16 +59,17 @@ const Navbar = () => {
   // ====================================
   // Role-based nav items
   // ====================================
-  const navItems: Record<Role, { label: string; path: string }[]> = {
+ const navItems: Record<Role, { label: string; path: string }[]> = {
     ADMIN: [
       { label: "Dashboard", path: "/admin/dashboard" },
-      { label: "Managers", path: "/admin/managers" },
-      { label: "Users", path: "/admin/users" },
+      { label: "Managers", path: "/admin/dashboard/managers" },
+      { label: "Users", path: "/admin/dashboard/users" },
     ],
     USER: [{ label: "Dashboard", path: "/user/dashboard" }],
     LOAN_MANAGER: [{ label: "Loans", path: "/loan-manager/dashboard" }],
     BANK_MANAGER: [{ label: "Users", path: "/bank-manager/dashboard" }],
   };
+
 
   return (
     <>

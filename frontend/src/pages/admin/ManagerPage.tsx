@@ -1,18 +1,25 @@
 import { useEffect, useState } from "react";
+
 import ManagerDetailsModal from "../../components/admin/manager/ManagerDetailModal";
 import ManagerTable from "../../components/admin/manager/ManagerTable";
 import ManagerStatsCards from "../../components/admin/manager/ManagerStatsCards";
 import RegisterManagerModal from "../../components/admin/manager/RegisterManagerModal";
-import type { Manager } from "../../types/manager";
+import EditManagerModal from "../../components/admin/manager/EditManagerModal";
+import DeleteManagerModal from "../../components/admin/manager/DeleteManagerModal";
+
+import type { Manager, CreateManagerPayload } from "../../types/manager";
 import { AdminService } from "../../services/admin.service";
+import apiClient from "../../services/api.client"; 
 
 const ManagerPage = () => {
   const [managers, setManagers] = useState<Manager[]>([]);
   const [showRegister, setShowRegister] = useState(false);
   const [selectedManager, setSelectedManager] = useState<Manager | null>(null);
+  const [editManager, setEditManager] = useState<Manager | null>(null);
+  const [deleteManager, setDeleteManager] = useState<Manager | null>(null);
 
   // ====================================
-  // Fetch managers from backend
+  // Fetch managers
   // ====================================
   useEffect(() => {
     AdminService.getManagers()
@@ -21,7 +28,7 @@ const ManagerPage = () => {
   }, []);
 
   // ====================================
-  // Stats (frontend-derived)
+  // Stats (derived)
   // ====================================
   const total = managers.length;
   const active = managers.filter(m => m.status === "ACTIVE").length;
@@ -29,11 +36,99 @@ const ManagerPage = () => {
   const pending = managers.filter(m => m.status === "PENDING").length;
 
   // ====================================
-  // Register handler
+  // Register manager
   // ====================================
-  const handleRegister = (manager: Manager) => {
-    setManagers(prev => [...prev, manager]);
+  const handleRegister = async (payload: CreateManagerPayload) => {
+    try {
+      const res = await apiClient.post(
+        "http://localhost:8080/admin/admin/managers",
+        payload
+      );
+
+      setManagers(prev => [...prev, res.data]);
+      setShowRegister(false);
+    } catch (error) {
+      console.error("Manager registration failed", error);
+      alert("Failed to register manager");
+    }
   };
+
+  // ====================================
+  // Edit manager
+  // ====================================
+  const handleSaveManager = async (updated: Manager) => {
+    try {
+      await apiClient.put(
+        `/admin/admin/managers/${updated.manager_id}`,
+        {
+          phone: updated.phone,
+          role: updated.role,
+        }
+      );
+
+      setManagers(prev =>
+        prev.map(m =>
+          m.manager_id === updated.manager_id ? updated : m
+        )
+      );
+
+      setEditManager(null);
+    } catch (err: any) {
+      console.error("Update failed →", err.response?.data);
+      alert(JSON.stringify(err.response?.data, null, 2));
+    }
+  };
+  
+  // ====================================
+  // Delete manager
+  // ====================================
+  const handleDeleteManager = async (managerId: string) => {
+    try {
+      await apiClient.delete(
+        `http://localhost:8080/admin/admin/managers/${managerId}`
+      );
+
+      setManagers(prev =>
+        prev.filter(m => m.manager_id !== managerId)
+      );
+
+      setDeleteManager(null);
+    } catch (err) {
+      console.error("Delete failed", err);
+      alert("Failed to delete manager");
+    }
+  };
+
+  // ====================================
+  // Toggle status (frontend-only or API-backed)
+  // ====================================
+  const handleToggleStatus = async (manager: Manager) => {
+    try {
+      const endpoint =
+        manager.status === "ACTIVE"
+          ? "disable"
+          : "enable";
+
+      await apiClient.patch(
+        `http://localhost:8080/admin/admin/managers/${manager.manager_id}/${endpoint}`
+      );
+
+      setManagers((prev) =>
+        prev.map((m) =>
+          m.manager_id === manager.manager_id
+            ? {
+                ...m,
+                status:
+                  m.status === "ACTIVE" ? "DISABLED" : "ACTIVE",
+              }
+            : m
+        )
+      );
+    } catch (err) {
+      alert("Failed to update manager status");
+    }
+  };
+
 
   return (
     <div>
@@ -56,10 +151,16 @@ const ManagerPage = () => {
 
       <ManagerTable
         managers={managers}
-        setManagers={setManagers}
         onView={setSelectedManager}
+        onEdit={setEditManager}
+        onDelete={setDeleteManager}
+        onToggleStatus={(id) => {
+          const manager = managers.find(m => m.manager_id === id);
+          if (manager) handleToggleStatus(manager);
+        }}
       />
 
+      {/* Register */}
       {showRegister && (
         <RegisterManagerModal
           onClose={() => setShowRegister(false)}
@@ -67,10 +168,29 @@ const ManagerPage = () => {
         />
       )}
 
+      {/* View */}
       {selectedManager && (
         <ManagerDetailsModal
           manager={selectedManager}
           onClose={() => setSelectedManager(null)}
+        />
+      )}
+
+      {/* Edit */}
+      {editManager && (
+        <EditManagerModal
+          manager={editManager}
+          onClose={() => setEditManager(null)}
+          onSave={handleSaveManager}
+        />
+      )}
+
+      {/* Delete */}
+      {deleteManager && (
+        <DeleteManagerModal
+          manager={deleteManager}
+          onCancel={() => setDeleteManager(null)}
+          onConfirm={(id) => handleDeleteManager(id)}
         />
       )}
     </div>

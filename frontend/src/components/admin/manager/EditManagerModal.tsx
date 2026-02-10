@@ -2,10 +2,11 @@ import { useState } from "react";
 import type { Manager } from "../../../types/manager";
 
 interface Props {
-    manager: Manager & {phone?: string};
-    onClose: () => void;
-    onSave: (updatedManager: Manager & {phone?: string }) => void;
+  manager: Manager;
+  onClose: () => void;
+  onSave: (updatedManager: Manager) => void;
 }
+
 
 const EditManagerModal = ({ manager, onClose, onSave}: Props) => {
     const [phone, setPhone] = useState(manager.phone || "");
@@ -24,6 +25,7 @@ const EditManagerModal = ({ manager, onClose, onSave}: Props) => {
         });
         onClose();
     };
+
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">

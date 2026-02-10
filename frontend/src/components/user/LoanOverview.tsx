@@ -1,23 +1,43 @@
 import type { User } from "../../types/user";
 
+/* ===================== TYPES ===================== */
+
+type LoanSnapshot = {
+  loanAmount: number;
+  emiTotal: number;
+  emiPaid: number;
+  loanStatus: "APPROVED" | "REJECTED" | "PENDING" | "NO_LOAN";
+};
+
 interface Props {
   user: User;
+  loan: LoanSnapshot;
   accountBalance: number;
   tenure: number;
   outstandingAmount: number;
   monthlyEmi: number;
 }
 
+/* ===================== COMPONENT ===================== */
+
 const LoanOverview = ({
   user,
+  loan,
   accountBalance,
   tenure,
   outstandingAmount,
   monthlyEmi,
 }: Props) => {
+  const {
+    loanAmount,
+    emiTotal,
+    emiPaid,
+    loanStatus,
+  } = loan;
+
   const progress =
-    user.emiTotal > 0
-      ? Math.round((user.emiPaid / user.emiTotal) * 100)
+    emiTotal > 0
+      ? Math.round((emiPaid / emiTotal) * 100)
       : 0;
 
   return (
@@ -58,7 +78,7 @@ const LoanOverview = ({
             <div>
               <p className="text-sm text-gray-500">Loan Status</p>
               <span className="inline-block bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-sm font-medium">
-                {user.loanStatus}
+                {loanStatus}
               </span>
             </div>
           </div>
@@ -73,12 +93,12 @@ const LoanOverview = ({
         <div className="border rounded-lg p-4 bg-blue-50">
           <div className="flex items-center gap-3 mb-2">
             <div className="bg-blue-600 text-white p-3 rounded-lg">
-              $
+              ₹
             </div>
             <div>
               <p className="text-sm text-blue-700">Loan Amount</p>
               <p className="font-bold text-lg">
-                ₹{user.loanAmount.toLocaleString()}
+                ₹{loanAmount.toLocaleString()}
               </p>
             </div>
           </div>

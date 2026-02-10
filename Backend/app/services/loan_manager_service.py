@@ -8,7 +8,6 @@ from app.repositories.loan_application_repository import LoanApplicationReposito
 from app.repositories.loan_repository import LoanRepository
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.user_repository import UserRepository
-
 from app.services.loan_application_service import calculate_emi
 from app.enums.loan import LoanApplicationStatus, SystemDecision
 from app.schemas.loan_decision import LoanDecision
@@ -77,7 +76,6 @@ class LoanManagerService:
         )
 
         return active_loan_id, emi_amount
-
 
     # =====================================================
     # LIST ALL LOAN APPLICATIONS
@@ -178,7 +176,6 @@ class LoanManagerService:
             }
         )
 
-        # ✅ AUTO APPROVAL → CREATE EMI IMMEDIATELY
         await self._create_active_loan_and_emis(
             loan,
             interest_rate=loan["interest_rate"],
@@ -188,11 +185,7 @@ class LoanManagerService:
     # =====================================================
     # FINALIZE LOAN (ONLY ESCALATED LOANS)
     # =====================================================
-    async def finalize_loan(
-        self,
-        loan_id: str,
-        manager_id: str
-    ):
+    async def finalize_loan(self, loan_id: str, manager_id: str):
         loan_app = await self.loan_app_repo.find_by_id(loan_id)
         if not loan_app:
             raise ValueError("Loan application not found")
@@ -247,11 +240,10 @@ class LoanManagerService:
             })
 
         return result
-    
+
     # =====================================================
-# LIST LOANS READY FOR FINALIZATION
-# (ONLY ESCALATED + APPROVED)
-# =====================================================
+    # LIST LOANS READY FOR FINALIZATION
+    # =====================================================
     async def list_loans_ready_for_finalization(self):
         cursor = self.loan_app_repo.collection.find({
             "escalated": True,
@@ -275,8 +267,8 @@ class LoanManagerService:
         return result
 
     # =====================================================
-# LIST ESCALATED LOANS (ALL STATUSES)
-# =====================================================
+    # LIST ESCALATED LOANS (ALL STATUSES)
+    # =====================================================
     async def list_escalated_loans(self):
         cursor = self.loan_app_repo.collection.find({
             "escalated": True
@@ -298,4 +290,3 @@ class LoanManagerService:
             })
 
         return result
-

@@ -28,14 +28,14 @@ export const BankManagerService = {
     kyc_status?: string;
     deletion_requested?: boolean;
   }) {
-    const response = await apiClient.get('/manager/bank/users', {
+    const response = await apiClient.get('/manager/bank/manager/bank/users', {
       params: filters,
     });
     return response.data;
   },
  
   async getUserDetails(userId: string) {
-    const response = await apiClient.get(`/manager/bank/users/${userId}`);
+    const response = await apiClient.get(`/manager/bank/manager/bank/users/${userId}`);
     return response.data;
   },
  
@@ -44,7 +44,7 @@ export const BankManagerService = {
   // ====================================
   async reviewKYC(userId: string) {
     const response = await apiClient.get(
-        `/manager/bank/users/${userId}/kyc`
+        `/manager/bank/manager/bank/users/${userId}/kyc`
     );
     return response.data;
     },
@@ -55,7 +55,7 @@ export const BankManagerService = {
   // ====================================
   async approveOrRejectUser(userId: string, decision: UserDecision) {
     const response = await apiClient.post(
-      `/manager/bank/users/${userId}/decision`,
+      `/manager/bank/manager/bank/users/${userId}/decision`,
       decision
     );
     return response.data;
@@ -66,11 +66,10 @@ export const BankManagerService = {
   // ====================================
   async deleteUser(userId: string, reason: string) {
     const response = await apiClient.post(
-        `/manager/bank/users/${userId}/delete`,
+        `/manager/bank/manager/bank/users/${userId}/delete`,
         { reason }
     );
     return response.data;
     },
-
  
 }

@@ -14,7 +14,6 @@ const UserTable = ({ users, onView }: Props) => {
 
   const [currentPage, setCurrentPage] = useState(1);
 
-
   const [filters, setFilters] = useState({
     name: "",
     userId: "",
@@ -41,11 +40,16 @@ const UserTable = ({ users, onView }: Props) => {
     const min = filters.minLoan ? Number(filters.minLoan) : 0;
     const max = filters.maxLoan ? Number(filters.maxLoan) : Infinity;
 
+    const name = (user.name ?? "").toLowerCase();
+    const userId = (user.userId ?? "").toLowerCase();
+    const searchName = filters.name.toLowerCase();
+    const searchUserId = filters.userId.toLowerCase();
+
     return (
-      user.name.toLowerCase().includes(filters.name.toLowerCase()) &&
-      user.userId.toLowerCase().includes(filters.userId.toLowerCase()) &&
-      user.loanAmount >= min &&
-      user.loanAmount <= max &&
+      name.includes(searchName) &&
+      userId.includes(searchUserId) &&
+      (user.loanAmount ?? 0) >= min &&
+      (user.loanAmount ?? 0) <= max &&
       (filters.loanStatus === "" || user.loanStatus === filters.loanStatus) &&
       (filters.accountStatus === "" ||
         user.accountStatus === filters.accountStatus)
@@ -151,11 +155,11 @@ const UserTable = ({ users, onView }: Props) => {
             </td>
           </tr>
         ) : (
-        paginatedUsers.map((u) => (
-          <tr key={u.id} className="border-t justify-center text-center">
+        paginatedUsers.map((u, index) => (
+          <tr key={u.id ?? `${u.userId}-${index}`} className="border-t justify-center text-center">
             <td>{u.name}</td>
             <td>{u.userId}</td>
-            <td>₹{u.loanAmount.toLocaleString()}</td>
+            <td>₹{(u.loanAmount ?? 0).toLocaleString()}</td>
             <td>
               <StatusBadge value={u.loanStatus} />
             </td>
@@ -187,19 +191,22 @@ const UserTable = ({ users, onView }: Props) => {
   );
 };
 
-const StatusBadge = ({ value }: { value: string }) => {
+const StatusBadge = ({ value }: { value?: string }) => {
+  const v = value ?? "UNKNOWN";
+
   const color =
-    value === "APPROVED" || value === "ACTIVE"
+    v === "APPROVED" || v === "ACTIVE"
       ? "bg-green-100 text-green-700"
-      : value === "PENDING"
+      : v === "PENDING"
       ? "bg-yellow-100 text-yellow-700"
       : "bg-red-100 text-red-700";
 
   return (
     <span className={`px-2 py-1 rounded text-xs ${color}`}>
-      {value}
+      {v}
     </span>
   );
 };
+
 
 export default UserTable;

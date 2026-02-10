@@ -108,4 +108,15 @@ export const AdminService = {
     );
     return response.data;
   },
+  // ================================
+  // LOANS (ADMIN)
+  // ================================
+  async listLoans() {
+    const response = await apiClient.get("/admin/loans");
+    return response.data;
+  },
 };
+
+
+
+

@@ -2,11 +2,19 @@ export type ManagerStatus = "ACTIVE" | "DISABLED" | "PENDING";
 export type ManagerRole = "BANK_MANAGER" | "LOAN_MANAGER";
 
 export interface Manager {
-  id: string;
+  manager_id: string;
   name: string;
+  phone: string;
   role: ManagerRole;
   status: ManagerStatus;
-
-  // ✅ ADD THIS
-  phone: string;
+  created_at: string;
 }
+
+export interface CreateManagerPayload {
+  manager_id: string;
+  name: string;
+  phone: string;
+  role: ManagerRole;
+  password: string;
+}
+
