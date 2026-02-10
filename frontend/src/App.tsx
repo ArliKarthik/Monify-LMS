@@ -15,9 +15,11 @@ import Hero from "./components/Homepage/Hero";
 
 // User
 import UserDashboard from "./pages/user/UserDashboard";
+import AdminDashboard from "./pages/admin/AdminDashboard";
 
 // Admin
-import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminLayout from "./layouts/AdminLayout";
+import UserLayout from "./layouts/UserLayout";
 import ManagerPage from "./pages/admin/ManagerPage";
 import UserPage from "./pages/admin/UserPage";
 
@@ -55,7 +57,6 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* Root */}
-        <Route path="/home" element={<div>Hello Home</div>} />
 
         <Route path="/" element={<RootRedirect />} />
 
@@ -66,13 +67,15 @@ function App() {
 
         {/* USER */}
         <Route
-          path="/user/dashboard"
+          path="/user"
           element={
             <ProtectedRoute allowedRoles={["USER"]}>
-              <UserDashboard />
+              <UserLayout />
             </ProtectedRoute>
           }
-        />
+        >
+          <Route path="dashboard" element={<UserDashboard />} />
+        </Route>
 
         {/* BANK MANAGER (enable later) */}
         {/*
@@ -99,30 +102,24 @@ function App() {
         */}
 
         {/* ADMIN */}
-        <Route
-          path="/admin/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/managers"
-          element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
-              <ManagerPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/users"
-          element={
-            <ProtectedRoute allowedRoles={["ADMIN"]}>
-              <UserPage />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN"]}>
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="dashboard" element={<AdminDashboard />}>
+              
+              {/* DEFAULT PAGE */}
+              <Route index element={<Navigate to="managers" replace />} />
+
+              <Route path="managers" element={<ManagerPage />} />
+              <Route path="users" element={<UserPage />} />
+            </Route>
+          </Route>
+
 
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />

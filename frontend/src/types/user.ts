@@ -1,24 +1,48 @@
-export type LoanStatus = "APPROVED" | "REJECTED" | "PENDING";
-export type AccountStatus = "ACTIVE" | "DELETED";
+export type LoanStatus =
+  | "APPROVED"
+  | "REJECTED"
+  | "PENDING"
+  | "NO_LOAN";
+
+export type AccountStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "DELETED";
+
+export type KYCStatus = "PENDING" | "COMPLETED";
 
 export interface User {
-  id: string;
+  // core identity
   userId: string;
   name: string;
-  loanAmount: number;
-  loanStatus: LoanStatus;
-  accountbalance: number;
-  accountStatus: AccountStatus;
-  cibilScore: number;
-  emiPaid: number;
-  emiTotal: number;
-  phone: string;
-  aadhaar: string;
-  pan: string;
-  dob: string;
-  gender: string;
-  occupation: string;
-  address: string;
-  nomineeName: string;
-  nomineeRelation: string;
+
+  // account state (from backend)
+  phone?: string;
+  accountStatus?: AccountStatus;      // maps to approval_status
+  kycStatus?: KYCStatus;              // COMPLETED is correct
+  deletionRequested?: boolean;
+  createdAt?: string;
+  isMinor?: boolean;
+
+  // KYC details (ONLY from /me/details)
+  aadhaar?: string;                   // masked
+  pan?: string;                       // masked
+  dob?: string;
+  gender?: "MALE" | "FEMALE" | "OTHER";
+  occupation?: string;
+
+  address?: {
+    line1: string;
+    city: string;
+    state: string;
+    pincode: string;
+  };
+
+  // ⚠️ Derived / frontend-only fields
+  loanAmount?: number;
+  loanStatus?: LoanStatus;
+  cibilScore?: number;
+  emiPaid?: number;
+  emiTotal?: number;
 }

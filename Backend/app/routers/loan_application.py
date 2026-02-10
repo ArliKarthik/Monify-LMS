@@ -7,10 +7,10 @@ from app.schemas.loan_application import (
 from app.services.loan_application_service import LoanApplicationService
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
-
+ 
 router = APIRouter(prefix="/loans", tags=["Loans"])
 service = LoanApplicationService()
-
+ 
 @router.post("", response_model=LoanApplicationResponse, status_code=201)
 async def apply_loan(
     payload: LoanApplicationCreateRequest,
@@ -19,7 +19,7 @@ async def apply_loan(
 ):
     if auth.role != Role.USER:
         raise HTTPException(status_code=403)
-
+ 
     try:
         loan_id, reused = await service.create_loan_application(
             user_id=auth.user_id,
@@ -31,29 +31,28 @@ async def apply_loan(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
         )
-
+ 
     if reused:
         return LoanApplicationResponse(
             loan_id=loan_id,
             status="EXISTING",
             message="Loan application already exists"
         )
-
+ 
     return LoanApplicationResponse(
         loan_id=loan_id,
         status="CREATED",
         message="Loan application submitted successfully"
     )
-
-
-@router.get("/loans/{loan_id}")
+ 
+ 
+@router.get("/{loan_id}")
 async def get_loan(
     loan_id: str,
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.USER:
         raise HTTPException(403)
-
+ 
     # router
     return await service.get_loan_application(loan_id)
-

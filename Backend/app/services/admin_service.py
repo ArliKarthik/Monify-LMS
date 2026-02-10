@@ -157,13 +157,14 @@ class AdminService:
         async for loan in cursor:
             loans.append({
                 "loan_id": str(loan["_id"]),
-                "user_id": str(loan["user_id"]),
-                "status": loan.get("status"),
-                "created_at": loan.get("created_at").isoformat()
-                if loan.get("created_at") else None
+                "user_id": str(loan.get("user_id")),
+                "loan_status": loan.get("status"),
+                "loan_amount": loan.get("loan_amount"),
             })
 
         return loans
+
+
 
     async def get_escalated_loans(self):
         cursor = self.loan_repo.collection.find(

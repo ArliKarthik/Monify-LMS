@@ -5,6 +5,7 @@
 // ============================================
 
 import apiClient from './api.client';
+import type { LoanApplicationDTO } from "../types/loan";
  
 // ============================================
 
@@ -49,24 +50,21 @@ export const LoanManagerService = {
 
   // ====================================
 
-  async listApplications(filters?: {
-
-    status?: string;
-
-    system_decision?: string;
-
-  }) {
-
-    const response = await apiClient.get('/manager/loan/applications', {
-
-      params: filters,
-
-    });
+  async listApplications(
+    filters?: {
+      status?: string;
+      system_decision?: string;
+    }
+  ): Promise<LoanApplicationDTO[]> {
+    const response = await apiClient.get<LoanApplicationDTO[]>(
+      "/manager/loan/applications",
+      {
+        params: filters,
+      }
+    );
 
     return response.data;
-
   },
- 
  
   // ====================================
 

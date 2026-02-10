@@ -2,9 +2,10 @@ import type{ Manager } from "../../../types/manager";
 
 interface Props {
   manager: Manager;
-  onConfirm: () => void;
+  onConfirm: (managerId: string) => void;
   onCancel: () => void;
 }
+
 
 const DeleteManagerModal = ({ manager, onConfirm, onCancel }: Props) => {
   return (
@@ -20,7 +21,7 @@ const DeleteManagerModal = ({ manager, onConfirm, onCancel }: Props) => {
 
         <div className="bg-gray-100 rounded p-3 mb-6">
           <p><strong>Name:</strong> {manager.name}</p>
-          <p><strong>Manager ID:</strong> {manager.id}</p>
+          <p><strong>Manager ID:</strong> {manager.manager_id}</p>
           <p><strong>Role:</strong> {manager.role}</p>
         </div>
 
@@ -37,7 +38,7 @@ const DeleteManagerModal = ({ manager, onConfirm, onCancel }: Props) => {
           </button>
 
           <button
-            onClick={onConfirm}
+            onClick={() => onConfirm(manager.manager_id)}
             className="px-4 py-2 rounded bg-red-600 text-white"
           >
             Delete

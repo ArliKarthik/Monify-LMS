@@ -5,7 +5,7 @@ from app.services.user_service import UserService
 from app.schemas.user_kyc import UserKYCRequest
 from app.schemas.user_pin import DigiPinRequest
 
-router = APIRouter(prefix="/users", tags=["Users"])
+router = APIRouter()
 service = UserService()
 
 
