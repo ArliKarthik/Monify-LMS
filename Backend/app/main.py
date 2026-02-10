@@ -8,6 +8,8 @@ from app.routers.bank_manager import router as bank_manager_router
 from app.routers.loan_application import router as loan_router
 from app.routers.auth_user import router as auth_user_router
 from app.routers.user import router as user_router
+from app.routers.account import router as account_router
+from app.routers.repayment import router as repayment_router
 
 app = FastAPI(
     title="Loan Management System",
@@ -58,3 +60,5 @@ app.include_router(loan_manager_router)
 app.include_router(bank_manager_router)
 app.include_router(loan_router)
 app.include_router(user_router)
+app.include_router(account_router)
+app.include_router(repayment_router)
