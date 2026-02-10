@@ -10,6 +10,8 @@ from app.routers.loan_manager import router as loan_manager_router
 from app.routers.bank_manager import router as bank_manager_router
 from app.routers.loan_application import router as loan_router
 from app.routers.user import router as user_router
+from app.routers.account import router as account_router
+from app.routers.repayment import router as repayment_router
 
 
 # ============================================
@@ -24,36 +26,22 @@ app = FastAPI(
 This API uses **JWT-based authentication** with **Role-Based Access Control (RBAC)**.
 
 ### Login Endpoints
-Use the correct endpoint based on your role:
-
-- **Admin Login** → `/auth/admin/login`
-- **Manager Login** → `/auth/manager/login`
-- **User Login** → `/auth/user/login`
-
-Each login returns a **JWT access token** with a `role` claim.
-
-### Using Swagger
-1. Call a login endpoint
-2. Copy the `access_token`
-3. Click **Authorize 🔐**
-4. Paste: `Bearer <access_token>`
-5. Access protected APIs
-
-### Role Enforcement
-Authorization is enforced using the **role inside JWT**, not URL patterns.
+- Admin → `/auth/admin/login`
+- Manager → `/auth/manager/login`
+- User → `/auth/user/login`
 """,
     version="1.0.0",
 )
 
 
 # ============================================
-# CORS CONFIGURATION (CRITICAL FOR FRONTEND)
+# CORS CONFIGURATION
 # ============================================
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5173",   # Vite frontend
+        "http://localhost:5173",
         "http://127.0.0.1:5173",
     ],
     allow_credentials=True,
@@ -92,3 +80,5 @@ app.include_router(loan_manager_router, prefix="/manager/loan", tags=["Loan Mana
 app.include_router(bank_manager_router, prefix="/manager/bank", tags=["Bank Manager"])
 app.include_router(loan_router, prefix="/loans", tags=["Loans"])
 app.include_router(user_router, prefix="/user", tags=["User"])
+app.include_router(account_router, prefix="/accounts", tags=["Accounts"])
+app.include_router(repayment_router, prefix="/repayments", tags=["Repayments"])

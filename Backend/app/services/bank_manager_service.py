@@ -4,6 +4,7 @@ from typing import Optional
 from app.repositories.user_repository import UserRepository
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.loan_application_repository import LoanApplicationRepository
+from app.repositories.account_repository import AccountRepository
 
 from app.enums.user import KYCStatus, UserApprovalStatus
 from app.schemas.user_decision import UserDecision
@@ -15,6 +16,7 @@ class BankManagerService:
         self.user_repo = UserRepository()
         self.loan_repo = LoanApplicationRepository()
         self.audit_repo = AuditLogRepository()
+        self.account_repo = AccountRepository()  # ✅ FIXED
 
     # ========================
     # USER APPROVAL / REJECTION
@@ -51,6 +53,11 @@ class BankManagerService:
             approved_by_manager_id=manager_id
         )
 
+        # ✅ CREATE ACCOUNT ON APPROVAL
+        if decision == UserDecision.APPROVE:
+            if not await self.account_repo.exists(user_id):
+                await self.account_repo.create_account(user_id)
+
         await self.audit_repo.create({
             "actor_id": manager_id,
             "actor_role": "BANK_MANAGER",
@@ -62,7 +69,7 @@ class BankManagerService:
         })
 
     # ========================
-    # LIST USERS
+    # LIST USERS  ✅ FIXED
     # ========================
     async def list_users(
         self,
