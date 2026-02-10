@@ -16,7 +16,8 @@ from app.routers.loan_manager import router as loan_manager_router
 from app.routers.bank_manager import router as bank_manager_router
 from app.routers.loan_application import router as loan_router
 from app.routers.user import router as user_router
-
+from app.routers.account import router as account_router
+from app.routers.repayment import router as repayment_router
 
 # ============================================
 # APP INITIALIZATION
@@ -75,18 +76,22 @@ async def root():
 
 app.include_router(auth_admin_router, prefix="/auth/admin", tags=["Auth - Admin"])
 app.include_router(auth_manager_router, prefix="/auth/manager", tags=["Auth - Manager"])
-app.include_router(auth_user_router, prefix="/auth/user")
+app.include_router(auth_user_router, prefix="/auth/user", tags=["Auth - User"])
 
 # ============================================
 # PROTECTED BUSINESS ROUTES
 # ============================================
 
-app.include_router(admin_router)
-app.include_router(loan_manager_router)
-app.include_router(bank_manager_router)
+app.include_router(admin_router, prefix="/admin", tags=["Admin"])
+app.include_router(loan_manager_router, prefix="/manager/loan", tags=["Loan Manager"])
+app.include_router(bank_manager_router, prefix="/manager/bank", tags=["Bank Manager"])
 
-# 🔥 USER LOAN ROUTES (IMPORTANT)
-app.include_router(loan_router, prefix="/loans")
+# 🔥 USER LOAN ROUTES
+app.include_router(loan_router, prefix="/loans", tags=["Loans"])
 
 # USER PROFILE / DASHBOARD ROUTES
-app.include_router(user_router, prefix="/users", tags=["Users"])
+app.include_router(user_router, prefix="/user", tags=["User"])
+
+# ACCOUNTS & REPAYMENTS
+app.include_router(account_router, prefix="/accounts", tags=["Accounts"])
+app.include_router(repayment_router, prefix="/repayments", tags=["Repayments"])
