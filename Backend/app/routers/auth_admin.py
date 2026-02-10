@@ -3,17 +3,12 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.services.admin_auth_service import AdminAuthService
 
 router = APIRouter(
-    prefix="/auth/admin",
     tags=["Auth - Admin"]
 )
 
 service = AdminAuthService()
 
-@router.post(
-    "/login",
-    summary="Admin Login",
-    description="Authenticate an admin user and return an access token."
-)
+@router.post("/login")
 async def admin_login(
     form_data: OAuth2PasswordRequestForm = Depends()
 ):
