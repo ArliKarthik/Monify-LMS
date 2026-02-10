@@ -82,16 +82,16 @@ app.include_router(auth_user_router, prefix="/auth/user", tags=["Auth - User"])
 # PROTECTED BUSINESS ROUTES
 # ============================================
 
-app.include_router(admin_router, prefix="/admin", tags=["Admin"])
-app.include_router(loan_manager_router, prefix="/manager/loan", tags=["Loan Manager"])
-app.include_router(bank_manager_router, prefix="/manager/bank", tags=["Bank Manager"])
+app.include_router(admin_router, tags=["Admin"])
+app.include_router(loan_manager_router, tags=["Loan Manager"])
+app.include_router(bank_manager_router, tags=["Bank Manager"])
 
 # 🔥 USER LOAN ROUTES
 app.include_router(loan_router, prefix="/loans", tags=["Loans"])
 
 # USER PROFILE / DASHBOARD ROUTES
-app.include_router(user_router, prefix="/user", tags=["User"])
+app.include_router(user_router, prefix="/users", tags=["User"])
 
 # ACCOUNTS & REPAYMENTS
-app.include_router(account_router, prefix="/accounts", tags=["Accounts"])
-app.include_router(repayment_router, prefix="/repayments", tags=["Repayments"])
+app.include_router(account_router,  tags=["Accounts"])
+app.include_router(repayment_router,  tags=["Repayments"])

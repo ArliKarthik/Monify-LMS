@@ -44,7 +44,8 @@ const UserDashboard = () => {
         setUser(user);
 
         // 🟡 LOAN IS OPTIONAL
-        const loan = await UserService.getLoan();
+        const loans = await UserService.getLoan();
+        const loan = Array.isArray(loans) ? loans[0] : null;
 
           if (loan) {
             setLoan({
