@@ -30,29 +30,51 @@ const UserDashboard = () => {
   });
   const [sidebar, setSidebar] = useState<SidebarType>(null);
   const [loading, setLoading] = useState(true);
+ // const ACTIVE_LOAN_ID = "6899d60a3ea58095cce95a99"; // from Swagger
 
   /* ===================== FETCH USER ===================== */
 
   useEffect(() => {
-    setLoading(true);
+    const loadDashboard = async () => {
+      try {
+        setLoading(true);
 
-    UserService.getProfile()
-      .then((res) => {
-        setUser(res);
-         setLoan({
-          loanStatus: "APPROVED",
-          loanAmount: 300000,
-          emiTotal: 24,
-          emiPaid: 5,
-        });
-      })
+        // ✅ USER MUST ALWAYS LOAD
+        const user = await UserService.getProfile();
+        setUser(user);
 
-      .catch((err) => {
-        console.error("Dashboard load failed:", err);
+        // 🟡 LOAN IS OPTIONAL
+        const loan = await UserService.getLoan();
+
+          if (loan) {
+            setLoan({
+              loanStatus:
+                loan.status === "FINALIZED" ? "APPROVED" : loan.status,
+              loanAmount: loan.loan_amount,
+              emiTotal: loan.tenure_months,
+              emiPaid: 0,
+            });
+          } else {
+            setLoan({
+              loanStatus: "NO_LOAN",
+              loanAmount: 0,
+              emiTotal: 0,
+              emiPaid: 0,
+            });
+          }
+
+      } catch (userErr) {
+        console.error("User load failed", userErr);
         setUser(null);
-      })
-      .finally(() => setLoading(false));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadDashboard();
   }, []);
+
+
 
   /* ===================== LOADING / ERROR ===================== */
 
@@ -71,10 +93,15 @@ const UserDashboard = () => {
       </div>
     );
   }
+  
+
 
   /* ===================== DERIVED STATE ===================== */
 
   const { loanAmount, emiTotal, emiPaid, loanStatus } = loan;
+  const safeLoanAmount = Number(loanAmount) || 0;
+  const safeEmiTotal = Number(emiTotal) || 0;
+  const safeEmiPaid = Number(emiPaid) || 0;
 
   const interestRate = 12;
 
@@ -87,15 +114,21 @@ const UserDashboard = () => {
     );
   };
 
-  const monthlyEmi = calculateEmi(loanAmount, emiTotal);
+  const monthlyEmi =
+    safeLoanAmount > 0 && safeEmiTotal > 0
+      ? calculateEmi(safeLoanAmount, safeEmiTotal)
+      : 0;
 
   const outstandingAmount =
-    monthlyEmi * Math.max(0, emiTotal - emiPaid);
+    monthlyEmi > 0
+      ? monthlyEmi * Math.max(0, safeEmiTotal - safeEmiPaid)
+      : 0;
 
   const accountBalance = Math.max(
     0,
-    loanAmount - outstandingAmount
+    safeLoanAmount - outstandingAmount
   );
+
 
   const hasLoan =
     loanStatus === "APPROVED" &&

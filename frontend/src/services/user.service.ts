@@ -94,9 +94,14 @@ export const UserService = {
     return response.data;
   },
  
-  async getLoan(loanId: string) {
-    const response = await apiClient.get(`/loans/loans/${loanId}`);
-    return response.data;
+  async getLoan() {
+    try {
+      const res = await apiClient.get("/loans/loans");
+      return res.data; // loan object or null
+    } catch {
+      return null;
+    }
   }
+
 
 };

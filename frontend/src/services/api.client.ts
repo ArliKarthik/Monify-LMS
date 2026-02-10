@@ -8,7 +8,7 @@ import type { AxiosInstance, AxiosError } from 'axios';
 // ============================================
 // Configuration
 // ============================================
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8080';
  
 // ============================================
 // Token Management
@@ -77,6 +77,7 @@ const apiClient: AxiosInstance = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30000,
+  withCredentials: true,
 });
  
 // ============================================

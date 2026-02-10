@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Header, HTTPException, status, Depends
+from fastapi import APIRouter, Header, HTTPException, status, Depends, Query
+from typing import Optional
 from app.schemas.loan_application import (
     LoanApplicationCreateRequest,
-    LoanApplicationResponse,
-    LoanApplicationDetailResponse
+    LoanApplicationResponse
 )
 from app.services.loan_application_service import LoanApplicationService
 from app.auth.dependencies import get_current_user, AuthContext
@@ -11,6 +11,10 @@ from app.enums.role import Role
 router = APIRouter(prefix="/loans", tags=["Loans"])
 service = LoanApplicationService()
  
+ 
+# =========================
+# APPLY LOAN
+# =========================
 @router.post("", response_model=LoanApplicationResponse, status_code=201)
 async def apply_loan(
     payload: LoanApplicationCreateRequest,
@@ -46,13 +50,20 @@ async def apply_loan(
     )
  
  
-@router.get("/{loan_id}")
-async def get_loan(
-    loan_id: str,
+# =========================
+# GET LOANS (OPTIONAL loan_id)
+# =========================
+@router.get("")
+async def get_loans(
+    loan_id: Optional[str] = Query(None, description="Loan ID (optional)"),
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.USER:
-        raise HTTPException(403)
+        raise HTTPException(status_code=403)
  
-    # router
-    return await service.get_loan_application(loan_id)
+    # 🔹 If loan_id provided → fetch single loan
+    if loan_id:
+        return await service.get_loan_application(loan_id)
+ 
+    # 🔹 Else → fetch all loans of the user
+    return await service.get_user_loans(auth.user_id)
