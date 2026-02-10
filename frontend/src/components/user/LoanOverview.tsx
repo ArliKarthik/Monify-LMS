@@ -1,5 +1,8 @@
 import type { User } from "../../types/user";
 
+const formatMoney = (value?: number) =>
+  (value ?? 0).toLocaleString();
+
 /* ===================== TYPES ===================== */
 
 type LoanSnapshot = {
@@ -65,7 +68,7 @@ const LoanOverview = ({
 
           <p className="text-sm text-gray-500">Account Balance</p>
           <p className="text-green-600 font-bold text-lg">
-            ₹{accountBalance.toLocaleString()}
+            ₹{formatMoney(accountBalance)}
           </p>
         </div>
 
@@ -98,7 +101,7 @@ const LoanOverview = ({
             <div>
               <p className="text-sm text-blue-700">Loan Amount</p>
               <p className="font-bold text-lg">
-                ₹{loanAmount.toLocaleString()}
+                ₹{formatMoney(loanAmount)}
               </p>
             </div>
           </div>
@@ -107,7 +110,7 @@ const LoanOverview = ({
 
           <p className="text-sm text-blue-700">Outstanding Amount</p>
           <p className="font-bold text-blue-900">
-            ₹{outstandingAmount.toLocaleString()}
+            ₹{formatMoney(outstandingAmount)}
           </p>
         </div>
       </div>
@@ -118,7 +121,7 @@ const LoanOverview = ({
           <div>
             <p className="text-sm text-green-700">Monthly EMI</p>
             <p className="text-xl font-bold text-green-900">
-              ₹{monthlyEmi.toLocaleString()}
+             ₹{formatMoney(monthlyEmi)}
             </p>
           </div>
 

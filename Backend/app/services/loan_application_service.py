@@ -1,9 +1,9 @@
 from datetime import datetime
 from bson import Decimal128, ObjectId
 from app.repositories.loan_application_repository import LoanApplicationRepository
+from app.repositories.user_repository import UserRepository
 from app.enums.loan import LoanApplicationStatus, SystemDecision
 from app.enums.user import KYCStatus, UserApprovalStatus
-from app.repositories.user_repository import UserRepository
  
  
 # =====================================================
@@ -40,11 +40,7 @@ def system_decision(cibil: int) -> SystemDecision:
 # EMI CALCULATION
 # =====================================================
 def calculate_emi(amount: float, rate: float, tenure: int) -> float:
-    amount = float(amount)
-    rate = float(rate)
- 
     r = rate / (12 * 100)
- 
     emi = (amount * r * ((1 + r) ** tenure)) / (((1 + r) ** tenure) - 1)
     return round(emi, 2)
  
@@ -85,7 +81,6 @@ class LoanApplicationService:
             14.0
         )
  
-        # ✅ FIXED ORDER: amount, rate, tenure
         emi = calculate_emi(
             payload.loan_amount,
             interest,
@@ -112,28 +107,9 @@ class LoanApplicationService:
  
         loan_id = await self.repo.create(loan_doc)
         return str(loan_id), False
-    async def get_loan(self, loan_id: str):
-        from bson import ObjectId
-        from app.db.mongodb import db
- 
-        loan = await db.loans.find_one({"_id": ObjectId(loan_id)})
-        if not loan:
-            raise ValueError("Loan not found")
- 
-        return {
-            "loan_id": str(loan["_id"]),
-            "user_id": str(loan["user_id"]),
-            "loan_amount": float(loan["loan_amount"].to_decimal()),
-            "interest_rate": float(loan["interest_rate"]),
-            "tenure_months": loan["tenure_months"],
-            "emi_amount": float(loan["emi_amount"].to_decimal()),
-            "status": loan["status"],
-            "created_at": loan.get("created_at")
-        }
- 
  
     # -------------------------------------------------
-    # GET LOAN APPLICATION (JSON SAFE)
+    # GET SINGLE LOAN
     # -------------------------------------------------
     async def get_loan_application(self, loan_id: str):
         loan = await self.repo.find_by_id(loan_id)
@@ -153,6 +129,28 @@ class LoanApplicationService:
             "status": loan["status"],
             "applied_at": loan.get("applied_at"),
         }
+ 
+    # -------------------------------------------------
+    # GET ALL LOANS OF A USER  ✅ REQUIRED
+    # -------------------------------------------------
+    async def get_user_loans(self, user_id: str):
+        cursor = self.repo.collection.find(
+            {"user_id": ObjectId(user_id)}
+        ).sort("applied_at", -1)
+ 
+        loans = []
+        async for loan in cursor:
+            loans.append({
+                "loan_id": str(loan["_id"]),
+                "loan_type": loan.get("loan_type"),
+                "loan_amount": float(loan["loan_amount"].to_decimal()),
+                "tenure_months": loan.get("tenure_months"),
+                "status": loan.get("status"),
+                "system_decision": loan.get("system_decision"),
+                "applied_at": loan.get("applied_at")
+            })
+ 
+        return loans
  
     # -------------------------------------------------
     # USER ELIGIBILITY CHECK
