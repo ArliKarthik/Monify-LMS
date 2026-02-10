@@ -5,7 +5,6 @@ import Footer from '../components/common/Footer';
 const UserLayout = () => {
   return (
     <>
-      <div className="min-h-screen flex flex-col">
       <Navbar />
 
       <main className="flex-1 pt-24 bg-gray-50 w-full">
@@ -15,7 +14,6 @@ const UserLayout = () => {
       </main>
 
       <Footer />
-    </div>
     </>
   );
 };
