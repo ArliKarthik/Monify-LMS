@@ -56,11 +56,14 @@ export const UserService = {
   // ====================================
   // USER PROFILE
   // ====================================
-  async getProfile() {
+  async getProfile(): Promise<User> {
     const response = await apiClient.get('/users/me');
-    return response.data;
+    return {
+      ...response.data,
+      userId: response.data.user_id || response.data._id,
+    };
   },
- 
+
   // ====================================
   // KYC
   // ====================================
