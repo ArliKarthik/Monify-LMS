@@ -4,6 +4,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { AuthService } from "./services/auth.service";
+import LoanManagerLayout from "./layouts/LoanManagerLayout";
+import LoanManagerDashboard from "./pages/loanManager/LoanManagerDashboard";
 
 // ============================================
 // Pages
@@ -90,16 +92,18 @@ function App() {
         */}
 
         {/* LOAN MANAGER (enable later) */}
-        {/*
+        
         <Route
-          path="/loan-manager/dashboard"
+          path="/loan-manager"
           element={
             <ProtectedRoute allowedRoles={["LOAN_MANAGER"]}>
-              <LoanManagerDashboard />
+              <LoanManagerLayout />
             </ProtectedRoute>
           }
-        />
-        */}
+        >
+          <Route path="dashboard" element={<LoanManagerDashboard/>}/>
+        </Route>
+       
 
         {/* ADMIN */}
           <Route
