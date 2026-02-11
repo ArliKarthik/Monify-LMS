@@ -18,6 +18,7 @@ from app.routers.loan_application import router as loan_router
 from app.routers.user import router as user_router
 from app.routers.account import router as account_router
 from app.routers.repayment import router as repayment_router
+from app.routers.audit import router as audit_router
 
 # ============================================
 # APP INITIALIZATION
@@ -86,6 +87,7 @@ app.include_router(admin_router, tags=["Admin"])
 app.include_router(loan_manager_router, tags=["Loan Manager"])
 app.include_router(bank_manager_router, tags=["Bank Manager"])
 
+app.include_router(audit_router, tags=["Audit Logs"])
 # 🔥 USER LOAN ROUTES
 app.include_router(loan_router, prefix="/loans", tags=["Loans"])
 

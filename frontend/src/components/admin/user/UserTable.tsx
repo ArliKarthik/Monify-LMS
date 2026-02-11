@@ -120,6 +120,7 @@ const UserTable = ({ users, onView }: Props) => {
               <option value="APPROVED">Approved</option>
               <option value="PENDING">Pending</option>
               <option value="REJECTED">Rejected</option>
+              <option value="NO_LOAN">No Loan</option>
             </select>
           </th>
           <th className="p-2 border">Account <br />
@@ -130,8 +131,9 @@ const UserTable = ({ users, onView }: Props) => {
               className="mt-1 w-50 border rounded px-2 py-1 text-sm"
             >
               <option value="">All</option>
-              <option value="ACTIVE">Active</option>
-              <option value="DELETED">Deleted</option>
+              <option value="APPROVED">Approved</option>
+              <option value="PENDING">Pending</option>
+              <option value="REJECTED">Rejected</option>
             </select>
           </th>
           <th className="p-2 border">Action</th>
@@ -156,7 +158,7 @@ const UserTable = ({ users, onView }: Props) => {
           </tr>
         ) : (
         paginatedUsers.map((u, index) => (
-          <tr key={u.id ?? `${u.userId}-${index}`} className="border-t justify-center text-center">
+          <tr key={u.userId ?? `${u.userId}-${index}`} className="border-t justify-center text-center">
             <td>{u.name}</td>
             <td>{u.userId}</td>
             <td>₹{(u.loanAmount ?? 0).toLocaleString()}</td>
