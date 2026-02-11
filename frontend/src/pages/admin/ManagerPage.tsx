@@ -41,7 +41,7 @@ const ManagerPage = () => {
   const handleRegister = async (payload: CreateManagerPayload) => {
     try {
       const res = await apiClient.post(
-        "http://localhost:8080/admin/admin/managers",
+        "http://localhost:8080/admin/managers",
         payload
       );
 
@@ -59,7 +59,7 @@ const ManagerPage = () => {
   const handleSaveManager = async (updated: Manager) => {
     try {
       await apiClient.put(
-        `/admin/admin/managers/${updated.manager_id}`,
+        `/admin/managers/${updated.manager_id}`,
         {
           phone: updated.phone,
           role: updated.role,
@@ -85,7 +85,7 @@ const ManagerPage = () => {
   const handleDeleteManager = async (managerId: string) => {
     try {
       await apiClient.delete(
-        `http://localhost:8080/admin/admin/managers/${managerId}`
+        `http://localhost:8080/admin/managers/${managerId}`
       );
 
       setManagers(prev =>
@@ -110,7 +110,7 @@ const ManagerPage = () => {
           : "enable";
 
       await apiClient.patch(
-        `http://localhost:8080/admin/admin/managers/${manager.manager_id}/${endpoint}`
+        `http://localhost:8080/admin/managers/${manager.manager_id}/${endpoint}`
       );
 
       setManagers((prev) =>
