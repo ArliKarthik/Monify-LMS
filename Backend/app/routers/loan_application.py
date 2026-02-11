@@ -1,0 +1,69 @@
+from fastapi import APIRouter, Header, HTTPException, status, Depends, Query
+from typing import Optional
+from app.schemas.loan_application import (
+    LoanApplicationCreateRequest,
+    LoanApplicationResponse
+)
+from app.services.loan_application_service import LoanApplicationService
+from app.auth.dependencies import get_current_user, AuthContext
+from app.enums.role import Role
+ 
+router = APIRouter(prefix="/loans", tags=["Loans"])
+service = LoanApplicationService()
+ 
+ 
+# =========================
+# APPLY LOAN
+# =========================
+@router.post("", response_model=LoanApplicationResponse, status_code=201)
+async def apply_loan(
+    payload: LoanApplicationCreateRequest,
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403)
+ 
+    try:
+        loan_id, reused = await service.create_loan_application(
+            user_id=auth.user_id,
+            payload=payload,
+            idempotency_key=idempotency_key
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+ 
+    if reused:
+        return LoanApplicationResponse(
+            loan_id=loan_id,
+            status="EXISTING",
+            message="Loan application already exists"
+        )
+ 
+    return LoanApplicationResponse(
+        loan_id=loan_id,
+        status="CREATED",
+        message="Loan application submitted successfully"
+    )
+ 
+ 
+# =========================
+# GET LOANS (OPTIONAL loan_id)
+# =========================
+@router.get("")
+async def get_loans(
+    loan_id: Optional[str] = Query(None, description="Loan ID (optional)"),
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403)
+ 
+    # 🔹 If loan_id provided → fetch single loan
+    if loan_id:
+        return await service.get_loan_application(loan_id)
+ 
+    # 🔹 Else → fetch all loans of the user
+    return await service.get_user_loans(auth.user_id)
