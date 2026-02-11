@@ -4,10 +4,15 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { AuthService } from "./services/auth.service";
+<<<<<<< Updated upstream
 import LoanManagerLayout from "./layouts/LoanManagerLayout";
 import LoanManagerDashboard from "./pages/loanManager/LoanManagerDashboard";
 import EscalatedLoans from "./pages/loanManager/EscalatedLoans";
 import LoanHistory from "./pages/loanManager/LoanHistory";
+=======
+import BankManagerDashboard from "./pages/bankManager/BankManagerDashboard";
+
+>>>>>>> Stashed changes
 
 // ============================================
 // Pages
@@ -81,8 +86,7 @@ function App() {
           <Route path="dashboard" element={<UserDashboard />} />
         </Route>
 
-        {/* BANK MANAGER (enable later) */}
-        {/*
+
         <Route
           path="/bank-manager/dashboard"
           element={
@@ -91,7 +95,9 @@ function App() {
             </ProtectedRoute>
           }
         />
-        */}
+
+
+
 
         {/* LOAN MANAGER (enable later) */}
         

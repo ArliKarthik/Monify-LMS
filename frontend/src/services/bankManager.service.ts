@@ -1,3 +1,4 @@
+
 // ============================================
 // BANK MANAGER SERVICE
 // ============================================
@@ -14,6 +15,11 @@ export interface KYCDecision {
 export interface UserDecision {
   approved: boolean;
   remarks?: string;
+}
+
+export interface DeleteEscalationDecision {
+  approved: boolean;
+  reason?: string;
 }
  
 // ============================================
@@ -54,12 +60,18 @@ export const BankManagerService = {
   // USER APPROVAL
   // ====================================
   async approveOrRejectUser(userId: string, decision: UserDecision) {
-    const response = await apiClient.post(
-      `/manager/bank/users/${userId}/decision`,
-      decision
-    );
-    return response.data;
-  },
+  const payload = {
+    decision: decision.approved ? "APPROVE" : "REJECT",
+    reason: decision.remarks,
+  };
+
+  const response = await apiClient.post(
+    `/manager/bank/users/${userId}/decision`,
+    payload
+  );
+  return response.data;
+},
+
  
   // ====================================
   // USER DELETION
@@ -71,5 +83,16 @@ export const BankManagerService = {
     );
     return response.data;
     },
+
+  async handleDeleteEscalation(userId: string, payload: DeleteEscalationDecision) {
+    const response = await apiClient.post(
+      `/manager/bank/users/${userId}/delete/decision`,
+      {
+        decision: payload.approved ? "APPROVE" : "REJECT",
+        reason: payload.reason,
+      }
+    );
+    return response.data;
+  },
  
 }
