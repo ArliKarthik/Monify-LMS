@@ -20,7 +20,16 @@ export interface Loan {
 export interface LoanApplicationDTO {
   loan_id: string;
   user_id: string;
+  user_name?: string | null;
   loan_amount: number;
+  loan_type?: string;
+  tenure_months?: number;
+  interest_rate?: number | null;
+  emi_preview?: number | null;
+  cibil_score?: number | null;
+  decision_reason?: string | null;
+  active_loan_id?: string | null;
+  applied_at?: string | null;
 
   // ✅ FIX HERE
   loan_status: "PENDING" | "APPROVED" | "REJECTED";

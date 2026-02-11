@@ -31,6 +31,14 @@ const LoanDecisionModal: React.FC<Props> = ({ loan, onClose, onSubmit }) => {
       >
         <h3 className="text-lg font-bold mb-3">Decision — {loan.loan_id}</h3>
 
+        <div className="mb-3 text-sm text-gray-700">
+          <div><strong>User:</strong> {loan.user_name ?? loan.user_id}</div>
+          <div><strong>Amount:</strong> {loan.loan_amount}</div>
+          <div><strong>Type:</strong> {loan.loan_type ?? "-"} <strong className="ml-4">Tenure:</strong> {loan.tenure_months ?? "-"} months</div>
+          <div><strong>Interest:</strong> {loan.interest_rate ?? "-"}% <strong className="ml-4">EMI (est):</strong> {loan.emi_preview ?? "-"}</div>
+          <div><strong>CIBIL:</strong> {loan.cibil_score ?? "-"} <strong className="ml-4">System Decision:</strong> {loan.system_decision ?? "-"}</div>
+        </div>
+
         <div className="mb-3">
           <label className="mr-4">
             <input

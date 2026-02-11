@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from typing import Optional
-
+from bson.decimal128 import Decimal128
 from bson import ObjectId
 
 from app.db.mongodb import db
@@ -11,6 +11,12 @@ from app.repositories.user_repository import UserRepository
 from app.services.loan_application_service import calculate_emi
 from app.enums.loan import LoanApplicationStatus, SystemDecision
 from app.schemas.loan_decision import LoanDecision
+
+
+def convert_decimal(value):
+    if isinstance(value, Decimal128):
+        return float(value.to_decimal())
+    return float(value) if value is not None else None
 
 
 class LoanManagerService:
@@ -89,18 +95,32 @@ class LoanManagerService:
 
         result = []
         async for loan in cursor:
+            user_doc = None
+            try:
+                user_doc = await self.user_repo.find_by_id(str(loan["user_id"]))
+            except Exception:
+                user_doc = None
+
             result.append({
-                "loan_application_id": str(loan["_id"]),
+                "loan_id": str(loan["_id"]),
                 "user_id": str(loan["user_id"]),
-                "loan_amount": float(loan["loan_amount"].to_decimal()),
+                "user_name": user_doc.get("name") if user_doc else None,
+                "loan_type": loan.get("loan_type"),
+                "loan_amount": convert_decimal(loan.get("loan_amount")),
+                "tenure_months": loan.get("tenure_months"),
+                "interest_rate": convert_decimal(loan.get("interest_rate")),
+                "emi_preview": convert_decimal(loan.get("emi_preview")),
+                "cibil_score": loan.get("cibil_score"),
                 "system_decision": loan.get("system_decision"),
-                "status": loan.get("status"),
+                "loan_status": loan.get("status"),
                 "active_loan_id": str(loan.get("active_loan_id"))
-                if loan.get("active_loan_id") else None,
-                "created_at": loan.get("applied_at")
+                    if loan.get("active_loan_id") else None,
+                "decision_reason": loan.get("decision_reason"),
+                "applied_at": loan.get("applied_at")
             })
 
         return result
+
 
     # =====================================================
     # MANUAL DECISION (APPROVAL / REJECTION)
@@ -152,6 +172,37 @@ class LoanManagerService:
         )
 
     # =====================================================
+    # ESCALATE TO ADMIN (MANAGER ACTION)
+    # =====================================================
+    async def escalate_to_admin(self, loan_id: str, manager_id: str, reason: Optional[str]):
+        loan = await self.loan_app_repo.find_by_id(loan_id)
+        if not loan:
+            raise ValueError("Loan not found")
+
+        # mark escalated and record reason
+        await self.loan_app_repo.collection.update_one(
+            {"_id": ObjectId(loan_id)},
+            {
+                "$set": {
+                    "escalated": True,
+                    "escalated_reason": reason,
+                    "escalated_by": ObjectId(manager_id),
+                    "escalated_at": datetime.utcnow(),
+                    "status": LoanApplicationStatus.ESCALATED
+                }
+            }
+        )
+
+        await self.audit_repo.create({
+            "actor_id": manager_id,
+            "actor_role": "LOAN_MANAGER",
+            "action": "LOAN_ESCALATED_TO_ADMIN",
+            "entity_type": "LOAN_APPLICATION",
+            "entity_id": loan_id,
+            "timestamp": datetime.utcnow()
+        })
+
+    # =====================================================
     # AUTO APPROVED CONFIRMATION
     # =====================================================
     async def confirm_auto_approved(self, loan_id: str, manager_id: str):
@@ -185,7 +236,7 @@ class LoanManagerService:
     # =====================================================
     # FINALIZE LOAN (ONLY ESCALATED LOANS)
     # =====================================================
-    async def finalize_loan(self, loan_id: str, manager_id: str):
+    async def finalize_loan(self, loan_id: str, manager_id: str, interest_rate=None, tenure_months: int = 0):
         loan_app = await self.loan_app_repo.find_by_id(loan_id)
         if not loan_app:
             raise ValueError("Loan application not found")
@@ -195,6 +246,14 @@ class LoanManagerService:
 
         if loan_app["status"] != LoanApplicationStatus.APPROVED:
             raise ValueError("Loan must be approved before finalization")
+
+        # If no active loan exists yet and interest/tenure provided, create active loan and EMIs
+        if not loan_app.get("active_loan_id") and interest_rate is not None and tenure_months:
+            await self._create_active_loan_and_emis(
+                loan_app,
+                interest_rate=interest_rate,
+                tenure_months=tenure_months
+            )
 
         await self.loan_app_repo.collection.update_one(
             {"_id": ObjectId(loan_id)},
@@ -228,12 +287,24 @@ class LoanManagerService:
 
         result = []
         async for loan in cursor:
+            user_doc = None
+            try:
+                user_doc = await self.user_repo.find_by_id(str(loan["user_id"]))
+            except Exception:
+                user_doc = None
+
             result.append({
-                "loan_application_id": str(loan["_id"]),
+                "loan_id": str(loan["_id"]),
                 "active_loan_id": str(loan.get("active_loan_id"))
                 if loan.get("active_loan_id") else None,
                 "user_id": str(loan["user_id"]),
-                "loan_amount": float(loan["loan_amount"].to_decimal()),
+                "user_name": user_doc.get("name") if user_doc else None,
+                "loan_type": loan.get("loan_type"),
+                "loan_amount": convert_decimal(loan.get("loan_amount")),
+                "tenure_months": loan.get("tenure_months"),
+                "interest_rate": convert_decimal(loan.get("interest_rate")),
+                "emi_preview": convert_decimal(loan.get("emi_preview")),
+                "cibil_score": loan.get("cibil_score"),
                 "finalized_at": loan.get("finalized_at"),
                 "finalized_by": str(loan.get("finalized_by"))
                 if loan.get("finalized_by") else None
@@ -252,12 +323,24 @@ class LoanManagerService:
 
         result = []
         async for loan in cursor:
+            user_doc = None
+            try:
+                user_doc = await self.user_repo.find_by_id(str(loan["user_id"]))
+            except Exception:
+                user_doc = None
+
             result.append({
-                "loan_application_id": str(loan["_id"]),
+                "loan_id": str(loan["_id"]),
                 "user_id": str(loan["user_id"]),
-                "loan_amount": float(loan["loan_amount"].to_decimal()),
+                "user_name": user_doc.get("name") if user_doc else None,
+                "loan_type": loan.get("loan_type"),
+                "loan_amount": convert_decimal(loan.get("loan_amount")),
+                "tenure_months": loan.get("tenure_months"),
+                "interest_rate": convert_decimal(loan.get("interest_rate")),
+                "emi_preview": convert_decimal(loan.get("emi_preview")),
+                "cibil_score": loan.get("cibil_score"),
                 "system_decision": loan.get("system_decision"),
-                "status": loan.get("status"),
+                "loan_status": loan.get("status"),
                 "active_loan_id": str(loan.get("active_loan_id"))
                 if loan.get("active_loan_id") else None,
                 "escalated_reason": loan.get("escalated_reason"),
@@ -276,12 +359,24 @@ class LoanManagerService:
 
         result = []
         async for loan in cursor:
+            user_doc = None
+            try:
+                user_doc = await self.user_repo.find_by_id(str(loan["user_id"]))
+            except Exception:
+                user_doc = None
+
             result.append({
-                "loan_application_id": str(loan["_id"]),
+                "loan_id": str(loan["_id"]),
                 "user_id": str(loan["user_id"]),
-                "loan_amount": float(loan["loan_amount"].to_decimal()),
+                "user_name": user_doc.get("name") if user_doc else None,
+                "loan_type": loan.get("loan_type"),
+                "loan_amount": convert_decimal(loan.get("loan_amount")),
+                "tenure_months": loan.get("tenure_months"),
+                "interest_rate": convert_decimal(loan.get("interest_rate")),
+                "emi_preview": convert_decimal(loan.get("emi_preview")),
+                "cibil_score": loan.get("cibil_score"),
                 "system_decision": loan.get("system_decision"),
-                "status": loan.get("status"),
+                "loan_status": loan.get("status"),
                 "active_loan_id": str(loan.get("active_loan_id"))
                 if loan.get("active_loan_id") else None,
                 "escalated_reason": loan.get("escalated_reason"),
