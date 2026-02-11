@@ -41,13 +41,13 @@ const LoanApplicationTable: React.FC<Props> = ({
             loans.map((l) => (
               <tr key={l.loan_id} className="hover:bg-gray-50">
                 <td className="px-4 py-2 text-sm">{l.loan_id}</td>
-                <td className="px-4 py-2 text-sm">{l.user_id}</td>
+                <td className="px-4 py-2 text-sm">{l.user_name ?? l.user_id}</td>
                 <td className="px-4 py-2 text-sm text-right">
                   {l.loan_amount}
                 </td>
                 <td className="px-4 py-2 text-sm">{l.loan_status}</td>
                 <td className="px-4 py-2 text-sm">{l.system_decision ?? "-"}</td>
-                <td className="px-4 py-2 text-sm">{l.created_at ?? "-"}</td>
+                <td className="px-4 py-2 text-sm">{(l.applied_at ?? l.created_at) ?? "-"}</td>
                 <td className="px-4 py-2 text-sm text-center space-x-2">
                   <button
                     className="bg-green-500 text-white px-2 py-1 rounded text-xs"

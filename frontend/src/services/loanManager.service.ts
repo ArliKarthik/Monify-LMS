@@ -65,6 +65,21 @@ export const LoanManagerService = {
 
     return response.data;
   },
+  async listEscalated(): Promise<LoanApplicationDTO[]> {
+    const response = await apiClient.get<LoanApplicationDTO[]>(
+      "/manager/loan/applications/escalated"
+    );
+
+    return response.data;
+  },
+
+  async listFinalized(): Promise<LoanApplicationDTO[]> {
+    const response = await apiClient.get<LoanApplicationDTO[]>(
+      "/manager/loan/applications/finalized"
+    );
+
+    return response.data;
+  },
  
   // ====================================
 

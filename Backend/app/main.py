@@ -52,6 +52,10 @@ This API uses **JWT-based authentication** with **Role-Based Access Control (RBA
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        # allow dev frontend origins
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        # additional localhost ports
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ],

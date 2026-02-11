@@ -1,17 +1,11 @@
 import { Outlet } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
 import Footer from "../components/common/Footer";
-import type { Role } from "../types/auth";
 
-interface Props {
-  role: Role | null;
-  setRole: (role: Role | null) => void;
-}
-
-const LoanManagerLayout = ({role, setRole }: Props) => {
+const LoanManagerLayout = () => {
   return (
     <div className="flex flex-col min-h-screen w-full">
-      <Navbar role={role} setRole={setRole} />
+      <Navbar />
 
       {/* Push content below fixed navbar */}
       <main className="flex-1 pt-24 bg-gray-50 w-full">

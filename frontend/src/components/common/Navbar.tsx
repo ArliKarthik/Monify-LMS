@@ -8,11 +8,18 @@ import Register from "../auth/Register";
 import { AuthService } from "../../services/auth.service";
 import type { Role } from "../../types/auth";
 
-const Navbar = () => {
+interface Props {
+  role?: Role | null;
+  setRole?: (r: Role | null) => void;
+}
+
+const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   const [scrolled, setScrolled] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
-  const [role, setRole] = useState<Role | null>(null);
+  const [internalRole, setInternalRole] = useState<Role | null>(null);
+  const role = propRole ?? internalRole;
+  const setRole = propSetRole ?? setInternalRole;
 
   const navigate = useNavigate();
 
@@ -121,6 +128,17 @@ const Navbar = () => {
                   {item.label}
                 </Link>
               ))}
+
+            {role === "LOAN_MANAGER" && (
+              <>
+                <Link to="/loan-manager/escalated" className="hover:text-green-600">
+                  Escalated
+                </Link>
+                <Link to="/loan-manager/history" className="hover:text-green-600">
+                  Loan History
+                </Link>
+              </>
+            )}
 
             {role && (
               <button
