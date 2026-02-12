@@ -4,7 +4,7 @@ from app.schemas.loan_application import (
     LoanApplicationCreateRequest,
     LoanApplicationResponse
 )
-from app.services.loan_application_service import LoanApplicationService
+from app.services.loan_application_service import LoanApplicationService, IdempotencyKeyExpired
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
  
@@ -18,17 +18,28 @@ service = LoanApplicationService()
 @router.post("", response_model=LoanApplicationResponse, status_code=201)
 async def apply_loan(
     payload: LoanApplicationCreateRequest,
-    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.USER:
         raise HTTPException(status_code=403)
- 
+
+    if not idempotency_key:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Missing Idempotency-Key header"
+        )
+
     try:
         loan_id, reused = await service.create_loan_application(
             user_id=auth.user_id,
             payload=payload,
             idempotency_key=idempotency_key
+        )
+    except IdempotencyKeyExpired as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e)
         )
     except ValueError as e:
         raise HTTPException(

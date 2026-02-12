@@ -36,6 +36,7 @@ const LoanHistory = () => {
           loan={selectedLoan}
           onClose={() => { setSelectedLoan(null); setShowView(false); }}
           onSaved={() => fetchLoans()}
+          context="history"
         />
       )}
     </div>

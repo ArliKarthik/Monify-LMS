@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { User } from "../../../types/user";
-import UserActionModal from "./UserActionModal";
 
 interface Props {
   user: User;
@@ -8,12 +7,13 @@ interface Props {
   onClose: () => void;
 }
 
+
 // helper to shorten long IDs
 const shortId = (id?: string) =>
   id ? `${id.slice(0, 6)}...${id.slice(-4)}` : "—";
 
 const UserDetailsModal = ({ user, onClose }: Props) => {
-  const [tab, setTab] = useState<"personal" | "loan" | "admin">("personal");
+  const [tab, setTab] = useState<"personal" | "loan">("personal");
 
   return (
     <div className="fixed inset-0 bg-black/30 flex justify-end z-50">
@@ -39,12 +39,11 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
         <div className="flex gap-4 mt-4 border-b">
           <Tab label="Personal" active={tab === "personal"} onClick={() => setTab("personal")} />
           <Tab label="Loan & Financial" active={tab === "loan"} onClick={() => setTab("loan")} />
-          <Tab label="Admin Actions" active={tab === "admin"} onClick={() => setTab("admin")} />
         </div>
 
         {tab === "personal" && <PersonalTab user={user} />}
         {tab === "loan" && <LoanTab user={user} />}
-        {tab === "admin" && <UserActionModal user={user} />}
+
       </div>
     </div>
   );
@@ -74,7 +73,7 @@ const PersonalTab = ({ user }: { user: User }) => (
     <p><strong>Account Status:</strong> {user.accountStatus ?? "—"}</p>
     <p>
       <strong>Deletion Requested:</strong>{" "}
-      {user.deletionRequested ? "Yes" : "No"}
+      {user.accountStatus === "PENDING" ? "Yes" : "No"}
     </p>
     <p>
       <strong>Created At:</strong>{" "}

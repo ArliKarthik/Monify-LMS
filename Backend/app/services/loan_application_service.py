@@ -1,10 +1,12 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from bson import Decimal128, ObjectId
+from pymongo.errors import DuplicateKeyError
 from app.repositories.loan_application_repository import LoanApplicationRepository
 from app.repositories.user_repository import UserRepository
 from app.enums.loan import LoanApplicationStatus, SystemDecision
 from app.enums.user import KYCStatus, UserApprovalStatus
 from app.services.credit_rule_service import CreditRuleService
+from app.core.config import settings
  
  
 # =====================================================
@@ -35,6 +37,10 @@ def system_decision(cibil: int) -> SystemDecision:
     elif 550 <= cibil < 750:
         return SystemDecision.MANUAL_REVIEW
     return SystemDecision.AUTO_REJECTED
+
+
+class IdempotencyKeyExpired(ValueError):
+    pass
  
  
 # =====================================================
@@ -54,6 +60,12 @@ class LoanApplicationService:
         self.repo = LoanApplicationRepository()
         self.user_repo = UserRepository()
         self.credit_rule_service = CreditRuleService()
+
+    def _is_idempotency_expired(self, created_at: datetime) -> bool:
+        window = settings.IDEMPOTENCY_WINDOW_HOURS
+        if not window or window <= 0:
+            return False
+        return datetime.utcnow() - created_at > timedelta(hours=window)
  
     # -------------------------------------------------
     # CREATE LOAN APPLICATION
@@ -72,6 +84,9 @@ class LoanApplicationService:
  
         existing = await self.repo.find_by_idempotency_key(idempotency_key)
         if existing:
+            created_at = existing.get("idempotency_created_at") or existing.get("applied_at")
+            if created_at and self._is_idempotency_expired(created_at):
+                raise IdempotencyKeyExpired("Idempotency key expired. Please retry with a new key.")
             return str(existing["_id"]), True
  
         cibil = calculate_cibil(payload.dict())
@@ -96,15 +111,16 @@ class LoanApplicationService:
             "tenure_months": payload.tenure_months,
             "reason": payload.reason,
             "income_slip_url": str(payload.income_slip_url),
- 
+
             "cibil_score": cibil,
             "system_decision": decision,
             "interest_rate": Decimal128(str(interest)),
             "emi_preview": Decimal128(str(emi)),
- 
+
             "status": LoanApplicationStatus.PENDING,
             "applied_at": datetime.utcnow(),
-            "idempotency_key": idempotency_key
+            "idempotency_key": idempotency_key,
+            "idempotency_created_at": datetime.utcnow()
         }
  
         loan_id = await self.repo.create(loan_doc)

@@ -23,7 +23,7 @@ export interface UpdateManagerRequest {
 }
 
 export interface AdminLoanDecision {
-  decision: "APPROVED" | "REJECTED";
+  decision: "APPROVE" | "REJECT";
   reason?: string;
 }
 
@@ -83,9 +83,13 @@ export const AdminService = {
     return response.data;
   },
 
-  async requestUserDeletion(userId: string) {
+  async requestUserDeletion(
+    userId: string,
+    payload: { reason: string }
+  ) {
     const response = await apiClient.post(
-      `/admin/users/${userId}/delete-request`
+      `/admin/users/${userId}/delete-request`,
+      payload
     );
     return response.data;
   },
@@ -116,6 +120,7 @@ export const AdminService = {
     return response.data;
   },
 };
+
 
 
 

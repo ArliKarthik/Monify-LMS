@@ -31,6 +31,7 @@ import AdminLayout from "./layouts/AdminLayout";
 import UserLayout from "./layouts/UserLayout";
 import ManagerPage from "./pages/admin/ManagerPage";
 import UserPage from "./pages/admin/UserPage";
+import EscalatedLoansPage from "./pages/admin/AdminEscalatedLoanPage";
 
 // ============================================
 // Root Redirect (based on auth + role)
@@ -52,7 +53,7 @@ const RootRedirect = () => {
     case "LOAN_MANAGER":
       return <Navigate to="/loan-manager/dashboard" replace />;
     case "ADMIN":
-      return <Navigate to="/admin/dashboard" replace />;
+      return <Navigate to="/admin" replace />;
     default:
       return <Navigate to="/home" replace />;
   }
@@ -101,8 +102,6 @@ function App() {
         />
 
 
-
-
         {/* LOAN MANAGER (enable later) */}
         
         <Route
@@ -128,14 +127,15 @@ function App() {
               </ProtectedRoute>
             }
           >
-            <Route path="dashboard" element={<AdminDashboard />}>
+            {/* <Route path="dashboard" element={<AdminDashboard />}> */}
               
               {/* DEFAULT PAGE */}
               <Route index element={<Navigate to="managers" replace />} />
 
               <Route path="managers" element={<ManagerPage />} />
               <Route path="users" element={<UserPage />} />
-            </Route>
+              <Route path="escalated-loans" element={<EscalatedLoansPage />} />
+            {/* </Route> */}
           </Route>
 
 

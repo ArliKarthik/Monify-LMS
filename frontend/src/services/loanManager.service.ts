@@ -45,7 +45,6 @@ export interface LoanFinalization {
 export const LoanManagerService = {
 
   // ====================================
-
   // LOAN APPLICATIONS
 
   // ====================================
@@ -82,39 +81,31 @@ export const LoanManagerService = {
   },
  
   // ====================================
-
   // MANUAL DECISION
 
   // ====================================
-
   async makeManualDecision(loanId: string, decision: ManualLoanDecision) {
+    const idempotencyKey =
+      (crypto as any).randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
     const response = await apiClient.post(
-
       `/manager/loan/applications/${loanId}/decision`,
-
-      decision
-
+      decision,
+      { headers: { 'Idempotency-Key': idempotencyKey } }
     );
 
     return response.data;
-
   },
  
   // ====================================
-
   // AUTO DECISION CONFIRMATION
 
   // ====================================
-
   async confirmAutoDecision(loanId: string, confirmation: AutoDecisionConfirmation) {
 
     const response = await apiClient.post(
-
       `/manager/loan/applications/${loanId}/auto-decision`,
-
       confirmation
-
     );
 
     return response.data;
@@ -122,19 +113,17 @@ export const LoanManagerService = {
   },
  
   // ====================================
-
   // ESCALATION
 
   // ====================================
-
   async escalateLoan(loanId: string, escalation: EscalationRequest) {
+    const idempotencyKey =
+      (crypto as any).randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
     const response = await apiClient.post(
-
       `/manager/loan/applications/${loanId}/escalate`,
-
-      escalation
-
+      escalation,
+      { headers: { 'Idempotency-Key': idempotencyKey } }
     );
 
     return response.data;
@@ -142,19 +131,17 @@ export const LoanManagerService = {
   },
  
   // ====================================
-
   // LOAN FINALIZATION
 
   // ====================================
-
   async finalizeLoan(loanId: string, finalization: LoanFinalization) {
+    const idempotencyKey =
+      (crypto as any).randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
     const response = await apiClient.post(
-
       `/manager/loan/applications/${loanId}/finalize`,
-
-      finalization
-
+      finalization,
+      { headers: { 'Idempotency-Key': idempotencyKey } }
     );
 
     return response.data;
