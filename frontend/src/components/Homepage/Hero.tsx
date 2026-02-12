@@ -16,8 +16,8 @@ const Hero = () => {
 
   return (
     <>
-    <section className=" min-h-screen flex items-center px-6 sm:px-10 lg:px-16 bg-gradient-to-r from-green-500 via-emerald-500 to-green-300">
-        <div className="max-w-7xl mx-auto">
+    <section className="min-h-screen px-20 flex items-center bg-gradient-to-r from-green-500 via-emerald-500 to-green-300">
+      <div className="max-w-7xl mx-auto w-full px-6 sm:px-10 lg:px-16">
           <div className="grid md:grid-cols-2 gap-12 items-center">
             <div>
               <h1 className="text-5xl font-bold text-white mb-6">
@@ -52,9 +52,9 @@ const Hero = () => {
         </div>
       </section>
 
-      <section className="py-16 px-28 bg-gray-50">
+      <section className="py-16 px-24 bg-gray-50">
         {/* KEY FEATURES SECTION */}
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
           <h2 className="text-4xl font-bold text-gray-900 text-center mb-12">Key Features</h2>
           <div className="grid md:grid-cols-3 gap-8">
             <div className="bg-white p-8 rounded-xl shadow-md hover:shadow-xl transition-shadow border border-gray-100">
@@ -144,7 +144,7 @@ const Hero = () => {
           </section>
       
           {/* ELIGIBILITY CRITERIA SECTION */}
-            <section className="py-20 px-6 bg-green-50">
+            <section className="py-20 px-16 bg-green-50">
               <div className="max-w-4xl mx-auto">
                 <h2 className="text-4xl font-bold text-gray-900 text-center mb-12">Who Can Apply?</h2>
                 <div className="bg-white rounded-2xl shadow-lg p-10">
