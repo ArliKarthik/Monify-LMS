@@ -13,5 +13,8 @@ export interface Transaction {
   amount: number;
   type: TransactionType;
   status: TransactionStatus;
-  referenceId?: string;
+  reference?: string;
+  loanId?: string;
+  managerId?: string;
+  balanceAfter?: number;
 }

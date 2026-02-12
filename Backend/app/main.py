@@ -20,6 +20,7 @@ from app.routers.user import router as user_router
 from app.routers.account import router as account_router
 from app.routers.repayment import router as repayment_router
 from app.routers.audit import router as audit_router
+from app.routers.uploads import router as uploads_router
 
 # ============================================
 # APP INITIALIZATION
@@ -56,6 +57,70 @@ async def ensure_indexes():
         unique=True,
         name="uniq_idempotency_key"
     )
+
+    # Seed default credit rules if none exist (dev safety net).
+    # The rule engine expects these to be present; without them preview/apply will fail.
+    existing = await db.rule_configurations.count_documents({})
+    if existing == 0:
+        from datetime import datetime
+
+        now = datetime.utcnow()
+        await db.rule_configurations.insert_many([
+            {
+                "rule_type": "CIBIL_SCORE",
+                "min_score": 750,
+                "max_score": 900,
+                "decision": "AUTO_APPROVED",
+                "version": 1,
+                "active": True,
+                "created_at": now,
+            },
+            {
+                "rule_type": "CIBIL_SCORE",
+                "min_score": 550,
+                "max_score": 749,
+                "decision": "MANUAL_REVIEW",
+                "version": 1,
+                "active": True,
+                "created_at": now,
+            },
+            {
+                "rule_type": "CIBIL_SCORE",
+                "min_score": 300,
+                "max_score": 549,
+                "decision": "AUTO_REJECTED",
+                "version": 1,
+                "active": True,
+                "created_at": now,
+            },
+            {
+                "rule_type": "INTEREST_RATE",
+                "min_score": 750,
+                "max_score": 900,
+                "interest_rate": 8.5,
+                "version": 1,
+                "active": True,
+                "created_at": now,
+            },
+            {
+                "rule_type": "INTEREST_RATE",
+                "min_score": 650,
+                "max_score": 749,
+                "interest_rate": 11.5,
+                "version": 1,
+                "active": True,
+                "created_at": now,
+            },
+            {
+                "rule_type": "INTEREST_RATE",
+                "min_score": 300,
+                "max_score": 649,
+                "interest_rate": 14.0,
+                "version": 1,
+                "active": True,
+                "created_at": now,
+            },
+        ])
 
 # ============================================
 # CORS CONFIGURATION
@@ -113,3 +178,4 @@ app.include_router(user_router, prefix="/users", tags=["User"])
 # ACCOUNTS & REPAYMENTS
 app.include_router(account_router,  tags=["Accounts"])
 app.include_router(repayment_router,  tags=["Repayments"])
+app.include_router(uploads_router, tags=["Uploads"])

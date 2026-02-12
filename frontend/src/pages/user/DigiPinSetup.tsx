@@ -41,8 +41,8 @@ const DigiPinSetup = () => {
     try {
       setLoading(true);
       await UserService.setDigiPin(aadhaar, pin);
-      toast.push({ type: 'success', message: 'DigiPIN set successfully' });
-      navigate('/user/dashboard');
+      toast.push({ type: 'success', message: 'DigiPIN set successfully. Please complete KYC next.' });
+      navigate('/user/profile', { replace: true });
     } catch (e: any) {
       toast.push({ type: 'error', message: e?.response?.data?.detail || 'Failed to set DigiPIN' });
     } finally {

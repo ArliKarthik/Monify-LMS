@@ -18,7 +18,8 @@ class TransactionRepository:
         reference: str,
         balance_after: float,
         loan_id: Optional[str] = None,
-        emi_number: Optional[int] = None
+        emi_number: Optional[int] = None,
+        manager_id: Optional[str] = None
     ):
         doc = {
             "user_id": ObjectId(user_id),
@@ -34,6 +35,9 @@ class TransactionRepository:
 
         if emi_number is not None:
             doc["emi_number"] = emi_number
+
+        if manager_id:
+            doc["manager_id"] = ObjectId(manager_id)
 
         result = await self.collection.insert_one(doc)
         return result.inserted_id

@@ -34,6 +34,21 @@ class RepaymentRepository:
 
         return result
 
+    async def list_pending_by_user_and_loan(self, user_id: str, loan_id: str):
+        cursor = self.collection.find(
+            {
+                "user_id": ObjectId(user_id),
+                "loan_id": ObjectId(loan_id),
+                "status": "PENDING"
+            }
+        ).sort("emi_number", 1)
+
+        result = []
+        async for emi in cursor:
+            result.append(emi)
+
+        return result
+
     async def get_by_id(self, emi_id: str):
         if not ObjectId.is_valid(emi_id):
             return None
@@ -59,5 +74,21 @@ class RepaymentRepository:
             {
                 "$inc": {"attempts": 1},
                 "$set": {"updated_at": datetime.utcnow()}
+            }
+        )
+
+    async def mark_many_paid(self, emi_ids):
+        if not emi_ids:
+            return None
+
+        now = datetime.utcnow()
+        return await self.collection.update_many(
+            {"_id": {"$in": emi_ids}},
+            {
+                "$set": {
+                    "status": "PAID",
+                    "paid_at": now,
+                    "updated_at": now
+                }
             }
         )

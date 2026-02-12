@@ -7,6 +7,7 @@ import { useToast } from "../../context/ToastContext";
 const relations = ["Father", "Mother", "Spouse", "Brother", "Sister", "Other"];
 
 type ProfileForm = {
+  aadhaar: string;
   pan: string;
   dob: string;
   gender: "" | "MALE" | "FEMALE" | "OTHER";
@@ -36,6 +37,7 @@ type EditState = {
 };
 
 const emptyForm: ProfileForm = {
+  aadhaar: "",
   pan: "",
   dob: "",
   gender: "",
@@ -85,6 +87,7 @@ const UserProfile = () => {
 
   const applyUserToForm = (u: User) => {
     setForm({
+      aadhaar: "",
       pan: u.pan || "",
       dob: u.dob ? u.dob.split("T")[0] : "",
       gender: (u.gender || "") as ProfileForm["gender"],
@@ -133,6 +136,15 @@ const UserProfile = () => {
   };
 
   const handleSave = async () => {
+    const isFirstKycSubmission = user.kycStatus !== "COMPLETED";
+
+    if (isFirstKycSubmission) {
+      if (!/^\d{12}$/.test(form.aadhaar)) {
+        toast.push({ type: "error", message: "Enter a valid 12-digit Aadhaar for KYC submission" });
+        return;
+      }
+    }
+
     if (!form.pan.trim()) {
       toast.push({ type: "error", message: "PAN is required" });
       return;
@@ -156,8 +168,13 @@ const UserProfile = () => {
 
     try {
       setSaving(true);
-      await UserService.updateProfile(form);
-      toast.push({ type: "success", message: "Profile updated successfully" });
+      if (isFirstKycSubmission) {
+        await UserService.submitKYC(form);
+        toast.push({ type: "success", message: "KYC submitted successfully. Waiting for Bank Manager approval." });
+      } else {
+        await UserService.updateProfile(form);
+        toast.push({ type: "success", message: "Profile updated successfully" });
+      }
       setEdit({
         personal: false,
         address: false,
@@ -200,6 +217,22 @@ const UserProfile = () => {
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
+      {user.kycStatus !== "COMPLETED" && (
+        <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+          DigiPIN is set. Please complete KYC now. After submission, Bank Manager will approve or reject your account.
+        </div>
+      )}
+      {user.kycStatus === "COMPLETED" && user.accountStatus === "PENDING" && (
+        <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          KYC completed. Your account is waiting for Bank Manager approval.
+        </div>
+      )}
+      {user.accountStatus === "REJECTED" && (
+        <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          KYC/Profile rejected by Bank Manager. Update editable fields and save again.
+        </div>
+      )}
+
       <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -258,6 +291,19 @@ const UserProfile = () => {
 
         {edit.personal ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {user.kycStatus !== "COMPLETED" && (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Aadhaar (12 digits for KYC submit)</label>
+                <input
+                  value={form.aadhaar}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, aadhaar: e.target.value.replace(/[^\d]/g, "").slice(0, 12) }))
+                  }
+                  className="w-full border rounded-lg px-3 py-2"
+                  placeholder="Enter your Aadhaar number"
+                />
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">PAN</label>
               <input
@@ -536,7 +582,7 @@ const UserProfile = () => {
           className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg disabled:opacity-50"
         >
           <Save size={16} />
-          {saving ? "Saving..." : "Save Changes"}
+          {saving ? "Saving..." : user.kycStatus !== "COMPLETED" ? "Submit KYC" : "Save Changes"}
         </button>
       </div>
     </div>

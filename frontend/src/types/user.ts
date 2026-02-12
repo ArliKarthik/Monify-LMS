@@ -26,6 +26,7 @@ export interface User {
   deletionRequestStatus?: "APPROVE" | "REJECT";
   createdAt?: string;
   isMinor?: boolean;
+  has_digi_pin?: boolean;
 
   // KYC details (ONLY from /me/details)
   aadhaar?: string;                   // masked

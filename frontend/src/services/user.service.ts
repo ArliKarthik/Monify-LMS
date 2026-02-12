@@ -28,6 +28,9 @@ export interface LoanApplication {
   reason: string;
   income_slip_url: string;
   monthly_income: number;
+  occupation: string;
+  pending_emis?: number;
+  previous_loans?: number;
 }
 
 const mapUser = (data: any): User => ({
@@ -60,9 +63,16 @@ export const UserService = {
   // ====================================
   async getProfile(): Promise<User> {
     const response = await apiClient.get('/users/me');
+    const data = response.data || {};
     return {
-      ...response.data,
-      userId: response.data.user_id || response.data._id,
+      userId: data.user_id || data._id,
+      name: data.name,
+      phone: data.phone,
+      kycStatus: data.kyc_status,
+      accountStatus: data.approval_status,
+      createdAt: data.created_at,
+      isMinor: data.is_minor,
+      has_digi_pin: data.has_digi_pin,
     };
   },
 
@@ -108,8 +118,16 @@ export const UserService = {
       return res.data;
     } catch (e: any) {
       if (e?.response?.status === 404) {
-        const fallback = await apiClient.post('/loans/loans/preview', data);
-        return fallback.data;
+        try {
+          const fallback = await apiClient.post('/loans/loans/preview', data);
+          return fallback.data;
+        } catch (fallbackErr: any) {
+          if (fallbackErr?.response?.status === 404) {
+            const fallback2 = await apiClient.post('/loans/loans/loans/preview', data);
+            return fallback2.data;
+          }
+          throw fallbackErr;
+        }
       }
       throw e;
     }
@@ -128,12 +146,24 @@ export const UserService = {
       return response.data;
     } catch (e: any) {
       if (e?.response?.status === 404) {
-        const fallback = await apiClient.post('/loans/loans', data, {
-          headers: {
-            'Idempotency-Key': idempotencyKey
+        try {
+          const fallback = await apiClient.post('/loans/loans', data, {
+            headers: {
+              'Idempotency-Key': idempotencyKey
+            }
+          });
+          return fallback.data;
+        } catch (fallbackErr: any) {
+          if (fallbackErr?.response?.status === 404) {
+            const fallback2 = await apiClient.post('/loans/loans/loans', data, {
+              headers: {
+                'Idempotency-Key': idempotencyKey
+              }
+            });
+            return fallback2.data;
           }
-        });
-        return fallback.data;
+          throw fallbackErr;
+        }
       }
       throw e;
     }
@@ -145,8 +175,16 @@ export const UserService = {
       return res.data; // list of loans
     } catch (e: any) {
       if (e?.response?.status === 404) {
-        const fallback = await apiClient.get('/loans/loans');
-        return fallback.data;
+        try {
+          const fallback = await apiClient.get('/loans/loans');
+          return fallback.data;
+        } catch (fallbackErr: any) {
+          if (fallbackErr?.response?.status === 404) {
+            const fallback2 = await apiClient.get('/loans/loans/loans');
+            return fallback2.data;
+          }
+          throw fallbackErr;
+        }
       }
       return null;
     }
