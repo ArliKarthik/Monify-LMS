@@ -47,6 +47,23 @@ async def deposit_money(
 
 
 # =========================
+# WITHDRAW MONEY
+# =========================
+@router.post("/withdraw", status_code=status.HTTP_200_OK)
+async def withdraw_money(
+    amount: float = Query(..., gt=0),
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        return await service.withdraw(auth.user_id, amount)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# =========================
 # TRANSACTION HISTORY
 # =========================
 @router.get("/transactions")

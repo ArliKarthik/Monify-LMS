@@ -30,10 +30,13 @@ export interface LoanApplicationDTO {
   decision_reason?: string | null;
   active_loan_id?: string | null;
   applied_at?: string | null;
+  escalated_at?: string | null;
+  finalized_at?: string | null;
+  disbursed?: boolean;
+  disbursed_at?: string | null;
 
-  // ✅ FIX HERE
+  // existing fields
   loan_status: "PENDING" | "APPROVED" | "REJECTED";
-
   system_decision?: string;
   created_at?: string;
 }

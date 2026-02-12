@@ -1,0 +1,138 @@
+import React, { useState } from "react";
+import type { LoanApplicationDTO } from "../../types/loan";
+import { LoanManagerService } from "../../services/loanManager.service";
+
+interface Props {
+  loan: LoanApplicationDTO;
+  onClose: () => void;
+  onSaved?: () => void;
+}
+
+const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
+  const [submitting, setSubmitting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [finalInterest, setFinalInterest] = useState<number | "">(loan.interest_rate ?? "");
+  const [finalTenure, setFinalTenure] = useState<number | "">(loan.tenure_months ?? "");
+
+  const doApprove = async () => {
+    setSubmitting(true);
+    try {
+      await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "APPROVE" as any });
+      alert("Loan approved");
+      onSaved && onSaved();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to approve");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const doReject = async () => {
+    if (!confirm("Are you sure you want to reject this loan?")) return;
+    setSubmitting(true);
+    try {
+      await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "REJECT" as any, reason });
+      alert("Loan rejected");
+      onSaved && onSaved();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to reject");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const doEscalate = async () => {
+    if (!reason) {
+      alert("Please provide a reason to escalate");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await LoanManagerService.escalateLoan(loan.loan_id, { reason });
+      alert("Loan escalated");
+      onSaved && onSaved();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to escalate");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const doFinalize = async () => {
+    if (!finalInterest || !finalTenure) {
+      alert("Please enter interest rate and tenure");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await LoanManagerService.finalizeLoan(loan.loan_id, { interest_rate: Number(finalInterest), tenure_months: Number(finalTenure) });
+      alert("Loan finalized");
+      onSaved && onSaved();
+      onClose();
+    } catch (err) {
+      console.error(err);
+      alert("Failed to finalize");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center z-50">
+      <div className="absolute inset-0 bg-black opacity-30" onClick={onClose} />
+      <div className="bg-white rounded shadow-lg max-w-3xl w-full p-6 z-10">
+        <h3 className="text-lg font-bold mb-3">Loan Details — {loan.loan_id}</h3>
+
+        <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+          <div><strong>User:</strong> {loan.user_name ?? loan.user_id}</div>
+          <div><strong>Loan Type:</strong> {loan.loan_type ?? "-"}</div>
+          <div><strong>Amount:</strong> {loan.loan_amount}</div>
+          <div><strong>Tenure (months):</strong> {loan.tenure_months ?? "-"}</div>
+          <div><strong>Interest Rate:</strong> {loan.interest_rate ?? "-"}%</div>
+          <div><strong>EMI (est):</strong> {loan.emi_preview ?? "-"}</div>
+          <div><strong>CIBIL Score:</strong> {loan.cibil_score ?? "-"}</div>
+          <div><strong>System Decision:</strong> {loan.system_decision ?? "-"}</div>
+          <div><strong>Status:</strong> {loan.loan_status ?? "-"}</div>
+          <div><strong>Active Loan ID:</strong> {loan.active_loan_id ?? "-"}</div>
+          <div><strong>Applied At:</strong> {loan.applied_at ?? loan.created_at ?? "-"}</div>
+          <div><strong>Decision Reason:</strong> {loan.decision_reason ?? "-"}</div>
+          <div><strong>Escalated At:</strong> {loan.escalated_at ?? "-"}</div>
+          <div><strong>Finalized At:</strong> {loan.finalized_at ?? "-"}</div>
+          <div><strong>Disbursed:</strong> {loan.disbursed ? `Yes (${loan.disbursed_at ?? "-"})` : "No"}</div>
+        </div>
+
+        <div className="mb-4">
+          <label className="block text-sm font-medium mb-1">Reason (for Reject / Escalate)</label>
+          <textarea value={reason} onChange={(e) => setReason(e.target.value)} className="w-full border rounded p-2" rows={3} />
+        </div>
+
+        <div className="mb-4 grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Finalize — Interest Rate (%)</label>
+            <input type="number" value={finalInterest as any} onChange={(e) => setFinalInterest(e.target.value === "" ? "" : Number(e.target.value))} className="w-full border rounded p-2" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Finalize — Tenure (months)</label>
+            <input type="number" value={finalTenure as any} onChange={(e) => setFinalTenure(e.target.value === "" ? "" : Number(e.target.value))} className="w-full border rounded p-2" />
+          </div>
+        </div>
+
+        <div className="flex justify-end space-x-2">
+          <button className="px-3 py-1" onClick={onClose}>Close</button>
+          <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={doApprove} disabled={submitting}>Approve</button>
+          <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={doReject} disabled={submitting}>Reject</button>
+          <button className="bg-yellow-500 text-white px-3 py-1 rounded" onClick={doEscalate} disabled={submitting}>Escalate</button>
+          <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting}>Finalize</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default LoanViewModal;

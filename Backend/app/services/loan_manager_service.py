@@ -11,6 +11,7 @@ from app.repositories.user_repository import UserRepository
 from app.services.loan_application_service import calculate_emi
 from app.enums.loan import LoanApplicationStatus, SystemDecision
 from app.schemas.loan_decision import LoanDecision
+from app.services.account_service import AccountService
 
 
 def convert_decimal(value):
@@ -26,6 +27,7 @@ class LoanManagerService:
         self.loan_repo = LoanRepository()
         self.audit_repo = AuditLogRepository()
         self.user_repo = UserRepository()
+        self.account_service = AccountService()
 
     # =====================================================
     # INTERNAL: CREATE ACTIVE LOAN + EMI SCHEDULE
@@ -165,11 +167,30 @@ class LoanManagerService:
             }
         )
 
-        await self._create_active_loan_and_emis(
+        active_id, emi_amt = await self._create_active_loan_and_emis(
             loan,
             interest_rate=loan["interest_rate"],
             tenure_months=loan["tenure_months"]
         )
+
+        # Disburse loan amount to user's account
+        try:
+            principal = convert_decimal(loan.get("loan_amount"))
+            await self.account_service.deposit(str(loan["user_id"]), principal)
+            await self.loan_app_repo.collection.update_one(
+                {"_id": loan["_id"]},
+                {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}
+            )
+        except Exception:
+            # If deposit fails, still keep loan active but log audit
+            await self.audit_repo.create({
+                "actor_id": manager_id,
+                "actor_role": "LOAN_MANAGER",
+                "action": "DISBURSE_FAILED",
+                "entity_type": "LOAN_APPLICATION",
+                "entity_id": loan_id,
+                "timestamp": datetime.utcnow()
+            })
 
     # =====================================================
     # ESCALATE TO ADMIN (MANAGER ACTION)
@@ -227,11 +248,29 @@ class LoanManagerService:
             }
         )
 
-        await self._create_active_loan_and_emis(
+        active_id, emi_amt = await self._create_active_loan_and_emis(
             loan,
             interest_rate=loan["interest_rate"],
             tenure_months=loan["tenure_months"]
         )
+
+        # Disburse loan amount to user's account
+        try:
+            principal = convert_decimal(loan.get("loan_amount"))
+            await self.account_service.deposit(str(loan["user_id"]), principal)
+            await self.loan_app_repo.collection.update_one(
+                {"_id": loan["_id"]},
+                {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}
+            )
+        except Exception:
+            await self.audit_repo.create({
+                "actor_id": manager_id,
+                "actor_role": "LOAN_MANAGER",
+                "action": "DISBURSE_FAILED",
+                "entity_type": "LOAN_APPLICATION",
+                "entity_id": loan_id,
+                "timestamp": datetime.utcnow()
+            })
 
     # =====================================================
     # FINALIZE LOAN (ONLY ESCALATED LOANS)
@@ -249,11 +288,30 @@ class LoanManagerService:
 
         # If no active loan exists yet and interest/tenure provided, create active loan and EMIs
         if not loan_app.get("active_loan_id") and interest_rate is not None and tenure_months:
-            await self._create_active_loan_and_emis(
+            active_id, emi_amt = await self._create_active_loan_and_emis(
                 loan_app,
                 interest_rate=interest_rate,
                 tenure_months=tenure_months
             )
+
+            # Attempt disbursement if not already disbursed
+            if not loan_app.get("disbursed"):
+                try:
+                    principal = convert_decimal(loan_app.get("loan_amount"))
+                    await self.account_service.deposit(str(loan_app["user_id"]), principal)
+                    await self.loan_app_repo.collection.update_one(
+                        {"_id": loan_app["_id"]},
+                        {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}
+                    )
+                except Exception:
+                    await self.audit_repo.create({
+                        "actor_id": manager_id,
+                        "actor_role": "LOAN_MANAGER",
+                        "action": "DISBURSE_FAILED",
+                        "entity_type": "LOAN_APPLICATION",
+                        "entity_id": loan_id,
+                        "timestamp": datetime.utcnow()
+                    })
 
         await self.loan_app_repo.collection.update_one(
             {"_id": ObjectId(loan_id)},

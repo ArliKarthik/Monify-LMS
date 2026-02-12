@@ -6,7 +6,7 @@ import LoanApplicationTable from "../../components/loanManager/LoanApplicationTa
 import LoanDecisionModal from "../../components/loanManager/LoanDecisionModal";
 import { EscalationModal } from "../../components/loanManager/EscalationModal";
 import LoanFinalizationForm from "../../components/loanManager/LoanFinalizationForm";
-
+import LoanViewModal from "../../components/loanManager/LoanViewModal";
 const LoanManagerDashboard = () => {
   const [loans, setLoans] = useState<LoanApplicationDTO[]>([]);
   const [page, setPage] = useState(1);
@@ -18,6 +18,7 @@ const LoanManagerDashboard = () => {
   const [showDecisionModal, setShowDecisionModal] = useState(false);
   const [showEscalationModal, setShowEscalationModal] = useState(false);
   const [showFinalizationForm, setShowFinalizationForm] = useState(false);
+  const [showViewModal, setShowViewModal] = useState(false);
 
   // ===============================
   // Fetch loan applications
@@ -63,10 +64,16 @@ const LoanManagerDashboard = () => {
   ) => {
     if (!selectedLoan) return;
 
-    await LoanManagerService.makeManualDecision(selectedLoan.loan_id, {
-      decision,
-      reason,
-    });
+    try {
+      await LoanManagerService.makeManualDecision(selectedLoan.loan_id, {
+        decision,
+        reason,
+      });
+      alert(`Decision ${decision} submitted successfully`);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to submit decision");
+    }
 
     closeAll();
     fetchLoans();
@@ -75,7 +82,13 @@ const LoanManagerDashboard = () => {
   const handleEscalation = async (reason: string) => {
     if (!selectedLoan) return;
 
-    await LoanManagerService.escalateLoan(selectedLoan.loan_id, { reason });
+    try {
+      await LoanManagerService.escalateLoan(selectedLoan.loan_id, { reason });
+      alert("Escalation submitted successfully");
+    } catch (err) {
+      console.error(err);
+      alert("Failed to escalate loan");
+    }
 
     closeAll();
     fetchLoans();
@@ -84,10 +97,16 @@ const LoanManagerDashboard = () => {
   const handleFinalize = async (interest_rate: number, tenure_months: number) => {
     if (!selectedLoan) return;
 
-    await LoanManagerService.finalizeLoan(selectedLoan.loan_id, {
-      interest_rate,
-      tenure_months,
-    });
+    try {
+      await LoanManagerService.finalizeLoan(selectedLoan.loan_id, {
+        interest_rate,
+        tenure_months,
+      });
+      alert("Finalization completed successfully");
+    } catch (err) {
+      console.error(err);
+      alert("Failed to finalize loan");
+    }
 
     closeAll();
     fetchLoans();
@@ -98,6 +117,7 @@ const LoanManagerDashboard = () => {
     setShowDecisionModal(false);
     setShowEscalationModal(false);
     setShowFinalizationForm(false);
+    setShowViewModal(false);
   };
 
   // ===============================
@@ -156,6 +176,10 @@ const LoanManagerDashboard = () => {
         onFinalize={(loan) => {
           setSelectedLoan(loan);
           setShowFinalizationForm(true);
+        }}
+        onView={(loan) => {
+          setSelectedLoan(loan);
+          setShowViewModal(true);
         }}
       />
 
@@ -245,6 +269,14 @@ const LoanManagerDashboard = () => {
           loan={selectedLoan}
           onClose={closeAll}
           onSubmit={handleFinalize}
+        />
+      )}
+
+      {showViewModal && selectedLoan && (
+        <LoanViewModal
+          loan={selectedLoan}
+          onClose={closeAll}
+          onSaved={() => fetchLoans()}
         />
       )}
     </div>
