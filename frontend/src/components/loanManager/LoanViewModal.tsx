@@ -28,6 +28,9 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
   const canEscalate = !isEscalated && status !== "APPROVED" && status !== "REJECTED";
   const canFinalize = status === "APPROVED";
 
+  const showAnyActions = context === "dashboard";
+  const showFinalizeOnlyInEscalated = context === "escalated" && isEscalated;
+
   const doApprove = async () => {
     setSubmitting(true);
     try {
