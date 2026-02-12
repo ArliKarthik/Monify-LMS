@@ -21,12 +21,4 @@ class LoanRepository:
             "user_id": ObjectId(user_id),
             "status": {"$ne": "CLOSED"}
         })
-
-    async def count_active_by_user(self, user_id: str) -> int:
-        if not ObjectId.is_valid(user_id):
-            return 0
-        return await self.collection.count_documents({
-            "user_id": ObjectId(user_id),
-            "status": {"$ne": "CLOSED"}
-        })
  
