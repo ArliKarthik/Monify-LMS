@@ -17,7 +17,7 @@ const LoanApplicationTable: React.FC<Props> = ({ loans, onView }) => {
         <thead className="bg-green-100">
           <tr>
             <th className="px-4 py-2 text-left">Loan ID</th>
-            <th className="px-4 py-2 text-left">User ID</th>
+            <th className="px-4 py-2 text-left">User Name</th>
             <th className="px-4 py-2 text-right">Amount</th>
             <th className="px-4 py-2 text-left">Status</th>
             <th className="px-4 py-2 text-left">System Decision</th>

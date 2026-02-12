@@ -137,46 +137,59 @@ const EscalatedLoansPage = () => {
            Decision Modal
          ============================ */}
       {selectedLoan && (
-        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded w-[400px] shadow-lg">
-            <h3 className="font-semibold mb-3">
-              Loan Decision
-            </h3>
+  <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+    <div className="bg-white p-6 rounded w-[520px] max-h-[80vh] overflow-auto shadow-lg">
+      <h3 className="font-semibold mb-3">Loan Review</h3>
 
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Enter reason (minimum 10 characters)..."
-              rows={4}
-              className="w-full border p-2 rounded mb-4"
-            />
+      <div className="text-sm mb-4 space-y-2">
+        <div><strong>User:</strong> {selectedLoan.user_name ?? selectedLoan.user_id}</div>
+        <div><strong>Amount:</strong> ₹{(selectedLoan.loan_amount ?? 0).toLocaleString()}</div>
+        <div><strong>Loan Type:</strong> {selectedLoan.loan_type ?? "-"}</div>
+        <div><strong>Tenure (months):</strong> {selectedLoan.tenure_months ?? "-"}</div>
+        <div><strong>Interest Rate:</strong> {selectedLoan.interest_rate ?? "-"}%</div>
+        <div><strong>EMI (est):</strong> {selectedLoan.emi_preview ?? "-"}</div>
+        <div><strong>CIBIL Score:</strong> {selectedLoan.cibil_score ?? "-"}</div>
+        <div><strong>Applied At:</strong> {selectedLoan.applied_at ?? "-"}</div>
+        <div><strong>Decision Reason:</strong> {selectedLoan.decision_reason ?? "-"}</div>
+        <div><strong>Escalated At:</strong> {selectedLoan.escalated_at ?? "-"}</div>
+        <div><strong>Active Loan ID:</strong> {selectedLoan.active_loan_id ?? "-"}</div>
+        <div><strong>Status:</strong> {selectedLoan.loan_status ?? "-"}</div>
+      </div>
 
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setSelectedLoan(null)}
-                className="px-3 py-1 border rounded"
-              >
-                Cancel
-              </button>
+      <textarea
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="Enter reason (minimum 10 characters)..."
+        rows={4}
+        className="w-full border p-2 rounded mb-4"
+      />
 
-              <button
-                disabled={loading}
-                onClick={() => handleDecision("APPROVE")}
-                className="px-3 py-1 bg-green-600 text-white rounded"
-              >
-                Approve
-              </button>
+      <div className="flex justify-end gap-3">
+        <button
+          onClick={() => setSelectedLoan(null)}
+          className="px-3 py-1 border rounded"
+        >
+          Cancel
+        </button>
 
-              <button
-                disabled={loading}
-                onClick={() => handleDecision("REJECT")}
-                className="px-3 py-1 bg-red-600 text-white rounded"
-              >
-                Reject
-              </button>
-            </div>
-          </div>
-        </div>
+        <button
+          disabled={loading}
+          onClick={() => handleDecision("APPROVE")}
+          className="px-3 py-1 bg-green-600 text-white rounded"
+        >
+          Approve
+        </button>
+
+        <button
+          disabled={loading}
+          onClick={() => handleDecision("REJECT")}
+          className="px-3 py-1 bg-red-600 text-white rounded"
+        >
+          Reject
+        </button>
+      </div>
+    </div>
+  </div>
       )}
     </div>
   );

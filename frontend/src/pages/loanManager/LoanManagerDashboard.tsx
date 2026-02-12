@@ -182,35 +182,8 @@ const LoanManagerDashboard = () => {
         }}
       />
 
-      {/* Filters & Pagination */}
-      <div className="flex items-center justify-between mt-4">
-        <div className="flex items-center gap-4">
-          <label className="text-sm">System Decision:</label>
-          <select
-            value={systemDecisionFilter ?? ""}
-            onChange={(e) => { setSystemDecisionFilter(e.target.value || undefined); setPage(1); }}
-            className="border rounded px-2 py-1 text-sm"
-          >
-            <option value="">All</option>
-            <option value="MANUAL_REVIEW">MANUAL_REVIEW</option>
-            <option value="AUTO_APPROVED">AUTO_APPROVED</option>
-            <option value="AUTO_REJECTED">AUTO_REJECTED</option>
-          </select>
-
-          <label className="text-sm">Status:</label>
-          <select
-            value={statusFilter ?? ""}
-            onChange={(e) => { setStatusFilter(e.target.value || undefined); setPage(1); }}
-            className="border rounded px-2 py-1 text-sm"
-          >
-            <option value="">All</option>
-            <option value="PENDING">PENDING</option>
-            <option value="APPROVED">APPROVED</option>
-            <option value="REJECTED">REJECTED</option>
-            <option value="FINALIZED">FINALIZED</option>
-          </select>
-        </div>
-
+      {/* Pagination */}
+      <div className="flex items-center justify-end mt-4">
         <div className="flex items-center gap-2">
           <label className="text-sm">Page size:</label>
           <select
