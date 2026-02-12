@@ -10,57 +10,63 @@ import type { LoanApplicationDTO } from "../../types/loan";
 import { AdminService } from "../../services/admin.service";
 
 const UserPage = () => {
+  // ==============================
+  // Persistent deletion state
+  // ==============================
+  const [requestedDeletionUsers, setRequestedDeletionUsers] = useState<string[]>(() => {
+    const stored = localStorage.getItem("deletionRequests");
+    return stored ? JSON.parse(stored) : [];
+  });
+
   const [deletionUser, setDeletionUser] = useState<User | null>(null);
   const [deletionReason, setDeletionReason] = useState("");
 
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
+  // ==============================
+  // Fetch Users + Loans
+  // ==============================
   const fetchUsersWithLoans = async () => {
-      try {
-        // 1️⃣ Fetch users + loans
-        const [usersRes, loansRes]: [any[], LoanApplicationDTO[]] =
-          await Promise.all([
-            AdminService.listUsers(),
-            AdminService.listLoans(),
-          ]);
+    try {
+      const [usersRes, loansRes]: [any[], LoanApplicationDTO[]] =
+        await Promise.all([
+          AdminService.listUsers(),
+          AdminService.listLoans(),
+        ]);
 
-        // 2️⃣ Map loans by user_id
-        const loanMap = new Map<string, LoanApplicationDTO>(
-          loansRes.map((loan) => [String(loan.user_id), loan])
-        );
+      const loanMap = new Map<string, LoanApplicationDTO>(
+        loansRes.map((loan) => [String(loan.user_id), loan])
+      );
 
+      const mergedUsers: User[] = usersRes.map((u) => {
+        const loan = loanMap.get(String(u.user_id));
 
-        // 3️⃣ Merge into User model
-        const mergedUsers: User[] = usersRes.map((u) => {
-          const loan = loanMap.get(String(u.user_id));
+        return {
+          userId: u.user_id,
+          name: u.name,
+          phone: u.phone,
+          accountStatus: u.approval_status,
+          kycStatus: u.kyc_status,
+          createdAt: u.created_at,
+          loanAmount: loan?.loan_amount ?? 0,
+          loanStatus: loan?.loan_status ?? "NO_LOAN",
+        };
+      });
 
-          return {
-            id: u.user_id,
-            userId: u.user_id,
-            name: u.name,
-
-            phone: u.phone,
-            accountStatus: u.approval_status,
-            kycStatus: u.kyc_status,
-            createdAt: u.created_at,
-
-            // 🔥 loan info
-            loanAmount: loan?.loan_amount ?? 0,
-            loanStatus: loan?.loan_status ?? "NO_LOAN",
-          };
-        });
-
-        setUsers(mergedUsers);
-      } catch (error) {
-        console.error("Failed to fetch users or loans", error);
-      }
-    };
+      setUsers(mergedUsers);
+    } catch (error) {
+      console.error("Failed to fetch users or loans", error);
+    }
+  };
 
   useEffect(() => {
     fetchUsersWithLoans();
   }, []);
 
+  // ==============================
+  // Submit Deletion Request
+  // ==============================
   const submitDeletionRequest = async () => {
     if (!deletionUser) return;
 
@@ -74,30 +80,34 @@ const UserPage = () => {
         reason: deletionReason,
       });
 
+      // ✅ Persist locally
+      const updated = [...requestedDeletionUsers, deletionUser.userId];
+      setRequestedDeletionUsers(updated);
+      localStorage.setItem("deletionRequests", JSON.stringify(updated));
+
       setDeletionUser(null);
       setDeletionReason("");
 
       await fetchUsersWithLoans();
-
     } catch (error) {
       console.error("Deletion request failed", error);
     }
   };
 
-
+  // ==============================
+  // UI
+  // ==============================
   return (
     <div className="w-full max-w-none">
       <h2 className="text-xl font-semibold mb-4">Users</h2>
 
-      {/* Stats */}
       <UserStatsCards
         total={users.length}
         active={users.filter(
-            (u) =>
-              u.accountStatus === "APPROVED" &&
-              u.loanStatus === "APPROVED"
-          ).length
-        }
+          (u) =>
+            u.accountStatus === "APPROVED" &&
+            u.loanStatus === "APPROVED"
+        ).length}
         approved={users.filter((u) => u.loanStatus === "APPROVED").length}
         totalLoan={users.reduce(
           (sum, u) => sum + (u.loanAmount ?? 0),
@@ -105,15 +115,13 @@ const UserPage = () => {
         )}
       />
 
-
-      {/* Table */}
       <UserTable
         users={users}
         onView={setSelectedUser}
         onRequestDeletion={setDeletionUser}
+        requestedDeletionUsers={requestedDeletionUsers} // 🔥 pass this
       />
 
-      {/* Details */}
       {selectedUser && (
         <UserDetailsModal
           user={selectedUser}
@@ -121,6 +129,10 @@ const UserPage = () => {
           onClose={() => setSelectedUser(null)}
         />
       )}
+
+      {/* ==============================
+         Deletion Modal
+      ============================== */}
       {deletionUser && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
           <div className="bg-white w-[400px] rounded-lg p-6 shadow-xl">
