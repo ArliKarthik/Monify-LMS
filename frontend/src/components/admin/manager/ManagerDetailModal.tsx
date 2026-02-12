@@ -1,7 +1,10 @@
 import type { Manager } from "../../../types/manager";
+import { AuditService } from "../../../services/audit.service";
+import type { AuditLog } from "../../../services/audit.service";
+
 import { useState, useEffect, useMemo } from "react";
-import { LoanManagerService } from "../../../services/loanManager.service";
-import { BankManagerService } from "../../../services/bankManager.service";
+// import { LoanManagerService } from "../../../services/loanManager.service";
+// import { BankManagerService } from "../../../services/bankManager.service";
 
 interface Props {
   manager: Manager;
@@ -9,8 +12,10 @@ interface Props {
 }
 
 const ManagerDetailsModal = ({ manager, onClose }: Props) => {
-  const [users, setUsers] = useState<any[]>([]);
-  const [applications, setApplications] = useState<any[]>([]);
+  const [logs, setLogs] = useState<AuditLog[]>([]);
+  //  const [loading, setLoading] = useState(false);
+  // const [users, setUsers] = useState<any[]>([]);
+  // const [applications, setApplications] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"PERSONAL" | "ACTIVITY">("PERSONAL");
 
   const isLoanManager = manager.role === "LOAN_MANAGER";
@@ -18,43 +23,61 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
   // ====================================
   // Fetch data based on role
   // ====================================
-  useEffect(() => {
-    if (manager.role === "LOAN_MANAGER") {
-      LoanManagerService.listApplications()
-        .then(setApplications)
-        .catch(console.error);
-    }
-  }, [manager.role]);
+  // useEffect(() => {
+  //   if (manager.role === "LOAN_MANAGER") {
+  //     LoanManagerService.listApplications()
+  //       .then(setApplications)
+  //       .catch(console.error);
+  //   }
+  // }, [manager.role]);
+
+  // useEffect(() => {
+  //   if (manager.role === "BANK_MANAGER") {
+  //     BankManagerService.listUsers()
+  //       .then(setUsers)
+  //       .catch(console.error);
+  //   }
+  // }, [manager.role]);
 
   useEffect(() => {
-    if (manager.role === "BANK_MANAGER") {
-      BankManagerService.listUsers()
-        .then(setUsers)
-        .catch(console.error);
-    }
-  }, [manager.role]);
+    const fetchAuditLogs = async () => {
+      try {
+        const response = await AuditService.getManagerLogs(
+          manager.manager_id   // 🔥 pass BM001
+        );
+
+        setLogs(response.logs);
+      } catch (error) {
+        console.error("Audit fetch error:", error);
+      }
+    };
+
+    fetchAuditLogs();
+  }, [manager]);
+
+
 
   // ====================================
   // Stats
   // ====================================
   const loanManagerStats = useMemo(
     () => ({
-      pending: applications.filter(a => a.status === "PENDING").length,
-      approved: applications.filter(a => a.status === "APPROVED").length,
-      rejected: applications.filter(a => a.status === "REJECTED").length,
-      closed: applications.filter(a => a.status === "FINALIZED").length,
+      pending: logs.filter(l => l.action.includes("PENDING")).length,
+      approved: logs.filter(l => l.action.includes("APPROVE")).length,
+      rejected: logs.filter(l => l.action.includes("REJECT")).length,
+      closed: logs.filter(l => l.action.includes("FINALIZE")).length,
     }),
-    [applications]
+    [logs]
   );
 
   const bankManagerStats = useMemo(
     () => ({
-      pending: users.filter(u => u.approval_status === "PENDING").length,
-      approved: users.filter(u => u.approval_status === "APPROVED").length,
-      rejected: users.filter(u => u.approval_status === "REJECTED").length,
-      deleted: users.filter(u => u.approval_status === "DELETED").length,
+      pending: logs.filter(l => l.action.includes("PENDING")).length,
+      approved: logs.filter(l => l.action.includes("APPROVE")).length,
+      rejected: logs.filter(l => l.action.includes("REJECT")).length,
+      deleted: logs.filter(l => l.action.includes("DELETE")).length,
     }),
-    [users]
+    [logs]
   );
 
   return (
@@ -122,7 +145,7 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                   Loan Decisions
                 </h3>
 
-                {applications.length === 0 ? (
+                {logs.length === 0 ? (
                   <p className="text-sm text-gray-500">
                     No loan activity recorded yet.
                   </p>
@@ -138,13 +161,15 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {applications.map((a, index) => (
+                      {logs.map((log, index) => (
                         <tr key={index}>
-                          <td className="p-2 border">{a.userName}</td>
-                          <td className="p-2 border">₹{a.loanAmount}</td>
-                          <td className="p-2 border">{a.decision}</td>
-                          <td className="p-2 border">{a.reason}</td>
-                          <td className="p-2 border">{a.process}</td>
+                          <td className="p-2 border">{log.entity_id}</td>
+                          <td className="p-2 border">{log.action}</td>
+                          <td className="p-2 border">{log.remarks || "—"}</td>
+                          <td className="p-2 border">
+                            {new Date(log.timestamp).toLocaleString()}
+                          </td>
+                          <td className="p-2 border">{log.entity_type}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -165,7 +190,7 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                   Account Decisions
                 </h3>
 
-                {users.length === 0 ? (
+                {logs.length === 0 ? (
                   <p className="text-sm text-gray-500">
                     No account activity recorded yet.
                   </p>
@@ -179,13 +204,11 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {users.map((u, index) => (
+                      {logs.map((log, index) => (
                         <tr key={index}>
-                          <td className="p-2 border">{u.name}</td>
-                          <td className="p-2 border">{u.approval_status}</td>
-                          <td className="p-2 border">
-                            {u.deletion_requested ? "Deletion requested" : "—"}
-                          </td>
+                          <td className="p-2 border">{log.entity_id}</td>
+                          <td className="p-2 border">{log.action}</td>
+                          <td className="p-2 border">{log.remarks || "—"}</td>
                         </tr>
                       ))}
                     </tbody>
