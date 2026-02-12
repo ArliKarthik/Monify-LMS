@@ -23,7 +23,9 @@ export const AccountService = {
       type: t.type,
       status: 'PAID', // backend does not have status; treat as PAID
       reference: t.reference,
-      balance_after: t.balance_after,
+      balanceAfter: t.balance_after,
+      loanId: t.loan_id,
+      managerId: t.manager_id,
     }));
 
     return txs as Transaction[];

@@ -17,6 +17,7 @@ interface Props {
 const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "dashboard" }) => {
   const [submitting, setSubmitting] = useState(false);
   const [reason, setReason] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
   const [finalInterest, setFinalInterest] = useState<number | "">(loan.interest_rate ?? "");
   const [finalTenure, setFinalTenure] = useState<number | "">(loan.tenure_months ?? "");
 
@@ -33,49 +34,55 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
   const doApprove = async () => {
     setSubmitting(true);
+    setActionError(null);
     try {
-      await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "APPROVE" as any });
+      await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "APPROVE" });
       toast.push({ type: 'success', message: 'Loan approved' });
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
       console.error(err);
-      toast.push({ type: 'error', message: 'Failed to approve' });
+      setActionError(err?.response?.data?.detail || "Failed to approve");
     } finally {
       setSubmitting(false);
     }
   };
 
   const doReject = async () => {
-    if (!confirm("Are you sure you want to reject this loan?")) return;
+    setActionError(null);
+    if (!reason.trim()) {
+      setActionError("Reject reason is required");
+      return;
+    }
     setSubmitting(true);
     try {
-      await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "REJECT" as any, reason });
+      await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "REJECT", reason: reason.trim() });
       toast.push({ type: 'success', message: 'Loan rejected' });
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
       console.error(err);
-      toast.push({ type: 'error', message: 'Failed to reject' });
+      setActionError(err?.response?.data?.detail || "Failed to reject");
     } finally {
       setSubmitting(false);
     }
   };
 
   const doEscalate = async () => {
+    setActionError(null);
     if (!reason) {
-      toast.push({ type: 'error', message: 'Please provide a reason to escalate' });
+      setActionError("Please provide a reason to escalate");
       return;
     }
     setSubmitting(true);
     try {
-      await LoanManagerService.escalateLoan(loan.loan_id, { reason });
+      await LoanManagerService.escalateLoan(loan.loan_id, { reason: reason.trim() });
       toast.push({ type: 'success', message: 'Loan escalated' });
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
       console.error(err);
-      toast.push({ type: 'error', message: 'Failed to escalate' });
+      setActionError(err?.response?.data?.detail || "Failed to escalate");
     } finally {
       setSubmitting(false);
     }
@@ -83,10 +90,11 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
   const doFinalize = async () => {
     if (!finalInterest || !finalTenure) {
-      toast.push({ type: 'error', message: 'Please enter interest rate and tenure' });
+      setActionError("Please enter interest rate and tenure");
       return;
     }
     setSubmitting(true);
+    setActionError(null);
     try {
       await LoanManagerService.finalizeLoan(loan.loan_id, { interest_rate: Number(finalInterest), tenure_months: Number(finalTenure) });
       toast.push({ type: 'success', message: 'Loan finalized' });
@@ -94,7 +102,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
       onClose();
     } catch (err: any) {
       console.error(err);
-      toast.push({ type: 'error', message: 'Failed to finalize' });
+      setActionError(err?.response?.data?.detail || "Failed to finalize");
     } finally {
       setSubmitting(false);
     }
@@ -129,6 +137,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
         <div className="mb-4">
           <label className="block text-sm font-medium mb-1">Reason (for Reject / Escalate)</label>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} className="w-full border rounded p-2" rows={3} />
+          {actionError && <div className="mt-2 text-sm text-red-600">{actionError}</div>}
         </div>
 
         <div className="mb-4 grid grid-cols-2 gap-4">

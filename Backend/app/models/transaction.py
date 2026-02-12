@@ -11,6 +11,10 @@ TransactionReference = Literal[
     "WITHDRAWAL",
     "LOAN_DISBURSEMENT",
     "EMI_PAYMENT",
+    "FULL_LOAN_REPAYMENT",
+    "INTEREST_ONLY_PAYMENT",
+    "CREDIT_DIGIPIN",
+    "DEBIT_DIGIPIN",
     "ADJUSTMENT"
 ]
 

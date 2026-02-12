@@ -133,14 +133,17 @@ class LoanApplicationService:
         # Validate that KYC completed and approved before preview/apply
         await self._validate_user_eligibility(user)
 
+        eligible_min = 1
+        eligible_max = 5_000_000
+
+        if payload.loan_amount < eligible_min or payload.loan_amount > eligible_max:
+            raise ValueError(
+                f"Loan amount must be between ₹{eligible_min:,} and ₹{eligible_max:,}"
+            )
+
         cibil = calculate_cibil(payload.dict())
         decision = await self.credit_rule_service.evaluate_cibil(cibil)
-
-        interest = (
-            8.5 if cibil >= 750 else
-            11.5 if cibil >= 650 else
-            14.0
-        )
+        interest = await self.credit_rule_service.get_interest_rate(cibil)
 
         emi = calculate_emi(
             payload.loan_amount,
@@ -152,7 +155,9 @@ class LoanApplicationService:
             "cibil_score": cibil,
             "system_decision": decision,
             "interest_rate": interest,
-            "emi_preview": emi
+            "emi": emi,
+            "eligible_min_amount": eligible_min,
+            "eligible_max_amount": eligible_max
         }
  
     # -------------------------------------------------
@@ -194,6 +199,22 @@ class LoanApplicationService:
                 "tenure_months": loan.get("tenure_months"),
                 "status": loan.get("status"),
                 "system_decision": loan.get("system_decision"),
+                "interest_rate": (
+                    float(loan["interest_rate"].to_decimal())
+                    if loan.get("interest_rate") is not None
+                    else None
+                ),
+                "emi_preview": (
+                    float(loan["emi_preview"].to_decimal())
+                    if loan.get("emi_preview") is not None
+                    else None
+                ),
+                "active_loan_id": (
+                    str(loan["active_loan_id"])
+                    if loan.get("active_loan_id") else None
+                ),
+                "disbursed": bool(loan.get("disbursed", False)),
+                "disbursed_at": loan.get("disbursed_at"),
                 "applied_at": loan.get("applied_at")
             })
  

@@ -44,7 +44,15 @@ class AccountService:
             "updated_at": account["updated_at"]
         }
 
-    async def deposit(self, user_id: str, amount: float):
+    async def deposit(
+        self,
+        user_id: str,
+        amount: float,
+        *,
+        reference: str = "DEPOSIT",
+        loan_id: str | None = None,
+        manager_id: str | None = None
+    ):
         if amount <= 0:
             raise ValueError("Deposit amount must be positive")
 
@@ -61,8 +69,10 @@ class AccountService:
             user_id=user_id,
             tx_type="CREDIT",
             amount=amount,
-            reference="DEPOSIT",
-            balance_after=updated["balance"]
+            reference=reference,
+            balance_after=updated["balance"],
+            loan_id=loan_id,
+            manager_id=manager_id
         )
 
         return {
@@ -87,7 +97,7 @@ class AccountService:
             user_id=user_id,
             tx_type="DEBIT",
             amount=amount,
-            reference="WITHDRAW",
+            reference="WITHDRAWAL",
             balance_after=updated["balance"]
         )
 

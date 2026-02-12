@@ -15,6 +15,7 @@ class LoanApplicationStatus(str, Enum):
     REJECTED = "REJECTED"
     AUTO_REJECTED = "AUTO_REJECTED"
     FINALIZED = "FINALIZED"
+    CLOSED = "CLOSED"
 
 
 class SystemDecision(str, Enum):

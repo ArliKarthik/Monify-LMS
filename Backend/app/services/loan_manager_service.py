@@ -166,6 +166,8 @@ class LoanManagerService:
             raise ValueError("Only MANUAL_REVIEW loans can be manually decided")
 
         if decision == LoanDecision.REJECT:
+            if not reason or not str(reason).strip():
+                raise ValueError("Reject reason is required")
             await self.loan_app_repo.collection.update_one(
                 {"_id": ObjectId(loan_id)},
                 {
@@ -206,7 +208,13 @@ class LoanManagerService:
         if not loan.get("disbursed"):
             try:
                 principal = convert_decimal(loan.get("loan_amount"))
-                await self.account_service.deposit(str(loan["user_id"]), principal)
+                await self.account_service.deposit(
+                    str(loan["user_id"]),
+                    principal,
+                    reference="LOAN_DISBURSEMENT",
+                    loan_id=str(active_id) if active_id else None,
+                    manager_id=manager_id
+                )
                 await self.loan_app_repo.collection.update_one(
                     {"_id": loan["_id"]},
                     {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}
@@ -295,12 +303,20 @@ class LoanManagerService:
                 interest_rate=loan["interest_rate"],
                 tenure_months=loan["tenure_months"]
             )
+        else:
+            active_id = loan.get("active_loan_id")
 
         # Disburse loan amount to user's account only if not already disbursed
         if not loan.get("disbursed"):
             try:
                 principal = convert_decimal(loan.get("loan_amount"))
-                await self.account_service.deposit(str(loan["user_id"]), principal)
+                await self.account_service.deposit(
+                    str(loan["user_id"]),
+                    principal,
+                    reference="LOAN_DISBURSEMENT",
+                    loan_id=str(active_id) if active_id else None,
+                    manager_id=manager_id
+                )
                 await self.loan_app_repo.collection.update_one(
                     {"_id": loan["_id"]},
                     {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}
@@ -381,7 +397,13 @@ class LoanManagerService:
                 if not loan_app.get("disbursed"):
                     try:
                         principal = convert_decimal(loan_app.get("loan_amount"))
-                        await self.account_service.deposit(str(loan_app["user_id"]), principal)
+                        await self.account_service.deposit(
+                            str(loan_app["user_id"]),
+                            principal,
+                            reference="LOAN_DISBURSEMENT",
+                            loan_id=str(active_id) if active_id else None,
+                            manager_id=manager_id
+                        )
                         await self.loan_app_repo.collection.update_one(
                             {"_id": loan_app["_id"]},
                             {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}

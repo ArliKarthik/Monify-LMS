@@ -56,6 +56,62 @@ async def pay_emi(
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@router.get("/summary/{loan_application_id}")
+async def get_repayment_summary(
+    loan_application_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        return await service.get_repayment_summary(auth.user_id, loan_application_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/loan/{loan_application_id}/pay-emi", status_code=status.HTTP_200_OK)
+async def pay_next_emi(
+    loan_application_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        return await service.pay_next_emi(auth.user_id, loan_application_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/loan/{loan_application_id}/pay-full", status_code=status.HTTP_200_OK)
+async def pay_full_amount(
+    loan_application_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        return await service.pay_full_amount(auth.user_id, loan_application_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/loan/{loan_application_id}/pay-interest", status_code=status.HTTP_200_OK)
+async def pay_interest_only(
+    loan_application_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        return await service.pay_interest_only(auth.user_id, loan_application_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 # =====================================================
 # REPAYMENT HISTORY (ALL EMIs)
 # =====================================================

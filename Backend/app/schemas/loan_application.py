@@ -61,6 +61,22 @@ class LoanApplicationCreateRequest(BaseModel):
         return value
 
 
+class LoanPreviewRequest(BaseModel):
+    loan_amount: float = Field(..., gt=0, description="Loan amount must be > 0")
+    tenure_months: int = Field(..., ge=1, le=360, description="Tenure must be between 1 and 360 months")
+    monthly_income: float = Field(..., gt=0, description="Monthly income must be positive")
+    occupation: str = Field(..., min_length=2)
+    income_slip_url: HttpUrl
+
+    @field_validator("occupation")
+    @classmethod
+    def normalize_occupation(cls, value: str):
+        value = value.strip()
+        if not value:
+            raise ValueError("Occupation cannot be empty")
+        return value
+
+
 class LoanApplicationResponse(BaseModel):
     loan_id: str
     status: str

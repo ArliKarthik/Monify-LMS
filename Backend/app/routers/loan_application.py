@@ -2,6 +2,7 @@ from fastapi import APIRouter, Header, HTTPException, status, Depends, Query
 from typing import Optional
 from app.schemas.loan_application import (
     LoanApplicationCreateRequest,
+    LoanPreviewRequest,
     LoanApplicationResponse
 )
 from app.services.loan_application_service import LoanApplicationService, IdempotencyKeyExpired
@@ -85,7 +86,7 @@ async def get_loans(
 # =========================
 @router.post("/preview")
 async def loan_preview(
-    payload: LoanApplicationCreateRequest,
+    payload: LoanPreviewRequest,
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.USER:

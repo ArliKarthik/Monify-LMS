@@ -156,9 +156,6 @@ class UserService:
         if not user:
             raise ValueError("User not found")
 
-        if user["approval_status"] != UserApprovalStatus.APPROVED:
-            raise ValueError("User not approved")
-
         if user.get("digi_pin_hash"):
             raise ValueError("Digi PIN already set")
 
