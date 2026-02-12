@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { BankManagerService } from "../../services/bankManager.service";
 import { AuthService } from "../../services/auth.service";
 import monifyLogo from "../../assets/monify-logo.png";
+import { useToast } from "../../context/ToastContext";
 
 type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "DELETED";
 type KYCStatus = "PENDING" | "COMPLETED";
@@ -219,7 +220,7 @@ const BankManagerDashboard = () => {
       setKycDetails(kycRes ?? null);
     } catch (err) {
       console.error("Failed to load user details", err);
-      alert("Failed to load user details");
+      toast.push({ type: 'error', message: 'Failed to load user details' });
       setSelectedUserId(null);
     } finally {
       setModalLoading(false);
@@ -241,7 +242,7 @@ const BankManagerDashboard = () => {
     if (!selectedUserId) return;
 
     if (!decisionApproved && !decisionReason.trim()) {
-      alert("Rejection reason is required");
+      toast.push({ type: 'error', message: 'Rejection reason is required' });
       return;
     }
 
@@ -258,7 +259,7 @@ const BankManagerDashboard = () => {
       await openDetails(selectedUserId);
     } catch (err: any) {
       const msg = err?.response?.data?.detail || "Failed to submit decision";
-      alert(typeof msg === "string" ? msg : "Failed to submit decision");
+      toast.push({ type: 'error', message: typeof msg === "string" ? msg : "Failed to submit decision" });
     } finally {
       setModalLoading(false);
     }
@@ -267,7 +268,7 @@ const BankManagerDashboard = () => {
   const submitDelete = async () => {
     if (!selectedUserId) return;
     if (!deleteReason.trim()) {
-      alert("Deletion reason is required");
+      toast.push({ type: 'error', message: 'Deletion reason is required' });
       return;
     }
 
@@ -289,7 +290,7 @@ const BankManagerDashboard = () => {
       await openDetails(selectedUserId);
     } catch (err: any) {
       const msg = err?.response?.data?.detail || "Failed to delete user";
-      alert(typeof msg === "string" ? msg : "Failed to delete user");
+      toast.push({ type: 'error', message: typeof msg === "string" ? msg : "Failed to delete user" });
     } finally {
       setModalLoading(false);
     }
@@ -306,7 +307,7 @@ const BankManagerDashboard = () => {
       await openDetails(selectedUserId);
     } catch (err: any) {
       const msg = err?.response?.data?.detail || "Failed to decline escalation request";
-      alert(typeof msg === "string" ? msg : "Failed to decline escalation request");
+      toast.push({ type: 'error', message: typeof msg === "string" ? msg : "Failed to decline escalation request" });
     } finally {
       setModalLoading(false);
     }

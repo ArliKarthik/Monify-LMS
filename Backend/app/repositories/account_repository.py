@@ -34,6 +34,36 @@ class AccountRepository:
             }
         )
 
+    async def change_balance_atomic(self, user_id: str, delta: float):
+        """
+        Atomically change balance by delta (positive or negative) and
+        return the updated document or None if operation could not be applied
+        (e.g., insufficient funds for negative delta).
+        """
+        from pymongo import ReturnDocument
+
+        update = {
+            "$inc": {"balance": float(delta)},
+            "$set": {"updated_at": datetime.utcnow()}
+        }
+
+        # For negative delta ensure balance doesn't go negative by adding a filter
+        if delta < 0:
+            # require balance >= -delta
+            result = await self.collection.find_one_and_update(
+                {"user_id": ObjectId(user_id), "balance": {"$gte": float(-delta)}},
+                update,
+                return_document=ReturnDocument.AFTER
+            )
+        else:
+            result = await self.collection.find_one_and_update(
+                {"user_id": ObjectId(user_id)},
+                update,
+                return_document=ReturnDocument.AFTER
+            )
+
+        return result
+
     async def exists(self, user_id: str) -> bool:
         doc = await self.collection.find_one(
             {"user_id": ObjectId(user_id)},

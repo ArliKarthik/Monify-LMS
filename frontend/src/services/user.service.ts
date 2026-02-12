@@ -47,6 +47,8 @@ const mapUser = (data: any): User => ({
     gender: data.kyc?.gender,
     occupation: data.kyc?.occupation,
     address: data.kyc?.address,
+    nominee: data.kyc?.nominee,
+    guarantor: data.kyc?.guarantor,
   });
  
 // ============================================
@@ -75,9 +77,9 @@ export const UserService = {
   // ====================================
   // DIGI PIN
   // ====================================
-  async setDigiPin(digi_pin: string) {
+  async setDigiPin(aadhaar: string, digi_pin: string) {
     return (
-      await apiClient.post("/users/me/digi-pin", { digi_pin })
+      await apiClient.post("/users/me/digi-pin", { aadhaar, digi_pin })
     ).data;
   },
 
@@ -90,18 +92,62 @@ export const UserService = {
   },
  
   // ====================================
-  // LOAN APPLICATION
+  // PROFILE UPDATE
   // ====================================
-  async applyForLoan(data: LoanApplication) {
-    const response = await apiClient.post('/loans/loans', data);
-    return response.data;
+  async updateProfile(data: any) {
+    const res = await apiClient.put('/users/me/profile-update', data);
+    return res.data;
+  },
+
+  // ====================================
+  // LOAN PREVIEW
+  // ====================================
+  async previewLoan(data: any) {
+    try {
+      const res = await apiClient.post('/loans/preview', data);
+      return res.data;
+    } catch (e: any) {
+      if (e?.response?.status === 404) {
+        const fallback = await apiClient.post('/loans/loans/preview', data);
+        return fallback.data;
+      }
+      throw e;
+    }
   },
  
+  // ====================================
+  // LOAN APPLICATION
+  // ====================================
+  async applyForLoan(data: LoanApplication, idempotencyKey: string) {
+    try {
+      const response = await apiClient.post('/loans', data, {
+        headers: {
+          'Idempotency-Key': idempotencyKey
+        }
+      });
+      return response.data;
+    } catch (e: any) {
+      if (e?.response?.status === 404) {
+        const fallback = await apiClient.post('/loans/loans', data, {
+          headers: {
+            'Idempotency-Key': idempotencyKey
+          }
+        });
+        return fallback.data;
+      }
+      throw e;
+    }
+  },
+
   async getLoan() {
     try {
-      const res = await apiClient.get("/loans/loans");
-      return res.data; // loan object or null
-    } catch {
+      const res = await apiClient.get('/loans');
+      return res.data; // list of loans
+    } catch (e: any) {
+      if (e?.response?.status === 404) {
+        const fallback = await apiClient.get('/loans/loans');
+        return fallback.data;
+      }
       return null;
     }
   }

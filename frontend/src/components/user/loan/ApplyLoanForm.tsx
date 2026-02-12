@@ -1,33 +1,38 @@
 import { useState } from "react";
 import type { User } from "../../../types/user";
+import { UserService } from "../../../services/user.service";
 
 interface Props {
   user: User;
 }
 
+type LoanPreviewResponse = {
+  interest_rate: number;
+  emi_preview: number;
+};
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  const maybe = error as { response?: { data?: { detail?: string } } };
+  return maybe?.response?.data?.detail || fallback;
+};
+
 const ApplyLoanForm = ({ user }: Props) => {
   const [loanAmount, setLoanAmount] = useState("");
   const [tenure, setTenure] = useState<number>(12);
   const [reason, setReason] = useState("");
+  const [monthlyIncome, setMonthlyIncome] = useState("");
+  const [occupation, setOccupation] = useState("");
+  const [incomeSlipUrl, setIncomeSlipUrl] = useState("");
   const [showEmiPreview, setShowEmiPreview] = useState(false);
-
-  const interestRate = 12; // mock interest rate
 
   const hasActiveLoan = user.loanStatus === "APPROVED";
 
-  const calculateEmi = (
-    principal: number,
-    months: number,
-    annualRate: number
-  ) => {
-    if (!principal || !months) return 0;
-
-    const monthlyRate = annualRate / 12 / 100;
-    return Math.round(
-      (principal * monthlyRate * Math.pow(1 + monthlyRate, months)) /
-        (Math.pow(1 + monthlyRate, months) - 1)
-    );
-  };
+  const [serverPreview, setServerPreview] = useState<LoanPreviewResponse | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [applyLoading, setApplyLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const [applySuccess, setApplySuccess] = useState<string | null>(null);
 
 
   // remove commas → pure number string
@@ -39,11 +44,6 @@ const ApplyLoanForm = ({ user }: Props) => {
     if (!value) return "";
     return Number(value).toLocaleString("en-IN");
     };
-
-    const principal = Number(unformatNumber(loanAmount));
-    const monthlyEmi = calculateEmi(principal, tenure, interestRate);
-    const totalPayable = monthlyEmi * tenure;
-
 
   return (
     <div className="max-w-xl space-y-4">
@@ -92,11 +92,43 @@ const ApplyLoanForm = ({ user }: Props) => {
 
       <div>
         <label className="block text-sm font-medium mb-1">
-          Monthly Income Payslip
+          Monthly Income
         </label>
         <input
-          type="file"
+          type="number"
+          min={1}
+          value={monthlyIncome}
+          onChange={(e) => setMonthlyIncome(e.target.value)}
           className="w-full border rounded px-3 py-2"
+          placeholder="Enter monthly income"
+          disabled={hasActiveLoan}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">
+          Occupation
+        </label>
+        <input
+          type="text"
+          value={occupation}
+          onChange={(e) => setOccupation(e.target.value)}
+          className="w-full border rounded px-3 py-2"
+          placeholder="Enter occupation (example: EMPLOYEE)"
+          disabled={hasActiveLoan}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">
+          Income Slip URL
+        </label>
+        <input
+          type="url"
+          value={incomeSlipUrl}
+          onChange={(e) => setIncomeSlipUrl(e.target.value)}
+          className="w-full border rounded px-3 py-2"
+          placeholder="https://example.com/payslip.pdf"
           disabled={hasActiveLoan}
         />
       </div>
@@ -120,33 +152,108 @@ const ApplyLoanForm = ({ user }: Props) => {
       </div>
 
       <button
-        onClick={() => setShowEmiPreview(true)}
-        disabled={hasActiveLoan || !loanAmount}
+        onClick={async () => {
+          setServerPreview(null);
+          setPreviewError(null);
+
+          if (!loanAmount || !reason.trim()) {
+            setPreviewError("Loan amount and reason are required");
+            return;
+          }
+          if (!monthlyIncome || Number(monthlyIncome) <= 0) {
+            setPreviewError("Monthly income must be greater than 0");
+            return;
+          }
+          if (!occupation.trim()) {
+            setPreviewError("Occupation is required");
+            return;
+          }
+          if (!incomeSlipUrl.trim()) {
+            setPreviewError("Income slip URL is required");
+            return;
+          }
+
+          setPreviewLoading(true);
+          try {
+            const payload = {
+              loan_type: 'PERSONAL',
+              loan_amount: Number(unformatNumber(loanAmount)),
+              tenure_months: tenure,
+              reason,
+              income_slip_url: incomeSlipUrl,
+              monthly_income: Number(monthlyIncome),
+              occupation,
+              pending_emis: 0,
+              previous_loans: 0
+            };
+
+            const res = await UserService.previewLoan(payload);
+            setServerPreview(res);
+            setShowEmiPreview(true);
+          } catch (e: unknown) {
+            setPreviewError(getErrorMessage(e, "Preview failed"));
+          } finally {
+            setPreviewLoading(false);
+          }
+        }}
+        disabled={hasActiveLoan || !loanAmount || previewLoading}
         className="px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
       >
-        Preview EMI
+        {previewLoading ? 'Previewing…' : 'Preview EMI'}
       </button>
 
-      {showEmiPreview && (
+          {showEmiPreview && serverPreview && (
         <div className="p-4 border rounded bg-blue-50 space-y-2">
           <p><strong>Loan Amount:</strong> ₹{loanAmount.toLocaleString()}</p>
           <p><strong>Tenure:</strong> {tenure} months</p>
-          <p><strong>Interest Rate:</strong> {interestRate}%</p>
+          <p><strong>Interest Rate:</strong> {serverPreview.interest_rate}%</p>
           <p className="text-lg font-bold">
-            Monthly EMI: ₹{monthlyEmi.toLocaleString()}
+            Monthly EMI: ₹{Number(serverPreview.emi_preview).toLocaleString()}
           </p>
           <p>
-            <strong>Total Payable:</strong> ₹{totalPayable.toLocaleString()}
+            <strong>Total Payable:</strong> ₹{(Number(serverPreview.emi_preview) * tenure).toLocaleString()}
           </p>
 
-          <button
-            className="mt-3 px-4 py-2 bg-green-600 text-white rounded"
-            disabled={hasActiveLoan}
-          >
-            Submit Loan Application
-          </button>
+          <div>
+            {applyError && <div className="text-sm text-red-600">{applyError}</div>}
+            {applySuccess && <div className="text-sm text-green-700">{applySuccess}</div>}
+
+            <button
+              onClick={async () => {
+                setApplyError(null);
+                setApplySuccess(null);
+                setApplyLoading(true);
+                try {
+                  const payload = {
+                    loan_type: 'PERSONAL',
+                    loan_amount: Number(unformatNumber(loanAmount)),
+                    tenure_months: tenure,
+                    reason,
+                    income_slip_url: incomeSlipUrl,
+                    monthly_income: Number(monthlyIncome),
+                    occupation,
+                    pending_emis: 0,
+                    previous_loans: 0
+                  };
+
+                  const idempotency = String(Date.now()) + Math.random().toString(36).slice(2,8);
+                  await UserService.applyForLoan(payload, idempotency);
+                  setApplySuccess('Loan application submitted');
+                } catch (e: unknown) {
+                  setApplyError(getErrorMessage(e, "Apply failed"));
+                } finally {
+                  setApplyLoading(false);
+                }
+              }}
+              className="mt-3 px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
+              disabled={hasActiveLoan || applyLoading}
+            >
+              {applyLoading ? 'Applying…' : 'Confirm Apply'}
+            </button>
+          </div>
         </div>
       )}
+      {previewError && <div className="text-sm text-red-600 mt-2">{previewError}</div>}
     </div>
   );
 };

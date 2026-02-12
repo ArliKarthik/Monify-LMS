@@ -2,6 +2,8 @@
 // APP.TSX - ROLE-BASED ROUTING (FINAL)
 // ============================================
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import ErrorBoundary from "./components/common/ErrorBoundary";
+import { ToastProvider } from "./context/ToastContext";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { AuthService } from "./services/auth.service";
 import LoanManagerLayout from "./layouts/LoanManagerLayout";
@@ -20,6 +22,8 @@ import Hero from "./components/Homepage/Hero";
 
 // User
 import UserDashboard from "./pages/user/UserDashboard";
+import UserProfile from "./pages/user/UserProfile";
+import DigiPinSetup from "./pages/user/DigiPinSetup";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 
 // Admin
@@ -59,7 +63,9 @@ const RootRedirect = () => {
 // ============================================
 function App() {
   return (
-    <BrowserRouter>
+    <ErrorBoundary>
+      <ToastProvider>
+        <BrowserRouter>
       <Routes>
         {/* Root */}
 
@@ -80,6 +86,8 @@ function App() {
           }
         >
           <Route path="dashboard" element={<UserDashboard />} />
+          <Route path="profile" element={<UserProfile />} />
+          <Route path="digi-pin-setup" element={<DigiPinSetup />} />
         </Route>
 
 
@@ -134,7 +142,9 @@ function App() {
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+        </BrowserRouter>
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }
 

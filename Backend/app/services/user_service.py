@@ -88,6 +88,7 @@ class UserService:
             "phone": user["phone"],
             "kyc_status": user["kyc_status"],
             "approval_status": user["approval_status"],
+            "has_digi_pin": bool(user.get("digi_pin_hash")),
             "is_minor": user.get("is_minor", False),
             "created_at": user["created_at"].isoformat()
         }
@@ -115,6 +116,8 @@ class UserService:
             "gender": payload.gender,
             "occupation": payload.occupation,
             "address": payload.address.dict(),
+            "nominee": payload.nominee.dict() if getattr(payload, 'nominee', None) else None,
+            "guarantor": payload.guarantor.dict() if getattr(payload, 'guarantor', None) else None,
 
             "is_minor": is_minor,
             "kyc_status": KYCStatus.COMPLETED,
@@ -124,9 +127,31 @@ class UserService:
         await self.repo.update_kyc(user_id, update_data)
 
     # =====================================================
+    # PROFILE UPDATE (editable fields only)
+    # =====================================================
+    async def update_profile(self, user_id: str, payload):
+        user = await self.repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        # Name and Aadhaar are immutable by design
+        update_data = {
+            "pan": payload.pan,
+            "dob": datetime.combine(payload.dob, time.min),
+            "gender": payload.gender,
+            "occupation": payload.occupation,
+            "address": payload.address.dict(),
+            "nominee": payload.nominee.dict() if getattr(payload, 'nominee', None) else None,
+            "guarantor": payload.guarantor.dict() if getattr(payload, 'guarantor', None) else None,
+            "updated_at": datetime.utcnow()
+        }
+
+        await self.repo.update_kyc(user_id, update_data)
+
+    # =====================================================
     # DIGI PIN SETUP (OPTIONAL)
     # =====================================================
-    async def set_digi_pin(self, user_id: str, digi_pin: str):
+    async def set_digi_pin(self, user_id: str, aadhaar: str, digi_pin: str):
         user = await self.repo.find_by_id(user_id)
         if not user:
             raise ValueError("User not found")
@@ -136,6 +161,10 @@ class UserService:
 
         if user.get("digi_pin_hash"):
             raise ValueError("Digi PIN already set")
+
+        # verify aadhaar matches user's aadhaar on record
+        if not user.get("aadhaar") or str(user.get("aadhaar")) != str(aadhaar):
+            raise ValueError("Aadhaar does not match our records")
 
         await self.repo.collection.update_one(
             {"_id": user["_id"]},
@@ -164,6 +193,7 @@ class UserService:
             "kyc_status": user.get("kyc_status"),
             "approval_status": user.get("approval_status"),
             "is_minor": user.get("is_minor", False),
+            "has_digi_pin": bool(user.get("digi_pin_hash")),
 
             "kyc": {
                 "aadhaar": self._mask_aadhaar(user.get("aadhaar")),
@@ -171,7 +201,9 @@ class UserService:
                 "dob": user.get("dob").isoformat() if user.get("dob") else None,
                 "gender": user.get("gender"),
                 "occupation": user.get("occupation"),
-                "address": user.get("address")
+                "address": user.get("address"),
+                "nominee": user.get("nominee"),
+                "guarantor": user.get("guarantor")
             } if user.get("kyc_status") == KYCStatus.COMPLETED else None
         }
 
