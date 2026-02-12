@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-
+from typing import Optional
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
 from app.services.repayment_service import RepaymentService
@@ -16,15 +16,20 @@ service = RepaymentService()
 # =====================================================
 # LIST EMI SCHEDULE BY LOAN
 # =====================================================
+@router.get("/loan")
 @router.get("/loan/{loan_id}")
 async def get_emi_schedule(
-    loan_id: str,
+    loan_id: Optional[str] = None,
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.USER:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    emis = await service.list_emis_by_loan(loan_id)
+    emis = await service.list_emis(
+        user_id=auth.user_id,
+        loan_id=loan_id
+    )
+
     return {
         "loan_id": loan_id,
         "emis": emis

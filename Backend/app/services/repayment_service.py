@@ -4,6 +4,7 @@ from app.repositories.repayment_repository import RepaymentRepository
 from app.db.mongodb import db
 from bson import ObjectId
 from app.utils.mongo_serializer import serialize_mongo
+from typing import Optional
 
 class RepaymentService:
     def __init__(self):
@@ -11,9 +12,18 @@ class RepaymentService:
         self.tx_repo = TransactionRepository()
         self.repayment_repo = RepaymentRepository()
 
-    async def list_emis_by_loan(self, loan_id: str):
-        emis = await self.repayment_repo.list_by_loan(loan_id)
+    async def list_emis(self, user_id: str, loan_id: Optional[str] = None):
+
+        if loan_id:
+            emis = await self.repayment_repo.list_by_user_and_loan(
+                user_id=user_id,
+                loan_id=loan_id
+            )
+        else:
+            emis = await self.repayment_repo.list_by_user(user_id)
+
         return serialize_mongo(emis)
+
 
     async def list_repayments_by_user(self, user_id: str):
         emis = await self.repayment_repo.list_paid_by_user(user_id)

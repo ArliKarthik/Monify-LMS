@@ -8,22 +8,25 @@ class RepaymentRepository:
     def __init__(self):
         self.collection = db.loan_repayments
 
-    async def list_by_loan(self, loan_id: str):
+    async def list_by_user(self, user_id: str):
         cursor = self.collection.find(
-            {"loan_id": ObjectId(loan_id)}
-        ).sort("emi_number", 1)
+            {"user_id": ObjectId(user_id)}
+        ).sort("due_date", 1)
 
-        results = []
+        result = []
         async for emi in cursor:
-            results.append(emi)
+            result.append(emi)
 
-        return results
+        return result
 
-    async def list_paid_by_user(self, user_id: str):
-        cursor = self.collection.find({
-            "user_id": ObjectId(user_id),
-            "status": "PAID"
-        }).sort("paid_at", -1)
+    # 🔹 EMIs for specific loan (with user check)
+    async def list_by_user_and_loan(self, user_id: str, loan_id: str):
+        cursor = self.collection.find(
+            {
+                "user_id": ObjectId(user_id),
+                "loan_id": ObjectId(loan_id)
+            }
+        ).sort("emi_number", 1)
 
         result = []
         async for emi in cursor:
