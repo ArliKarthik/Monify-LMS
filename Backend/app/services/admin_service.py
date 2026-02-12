@@ -10,6 +10,8 @@ from app.repositories.manager_repository import ManagerRepository
 from app.repositories.user_repository import UserRepository
 from app.repositories.loan_application_repository import LoanApplicationRepository
 from app.repositories.audit_log_repository import AuditLogRepository
+from app.repositories.transaction_repository import TransactionRepository
+from app.utils.mongo_serializer import serialize_mongo
 
 
 class AdminService:
@@ -18,6 +20,7 @@ class AdminService:
         self.user_repo = UserRepository()
         self.loan_repo = LoanApplicationRepository()
         self.audit_repo = AuditLogRepository()
+        self.tx_repo = TransactionRepository()
 
     # ========================
     # MANAGER MANAGEMENT
@@ -146,6 +149,17 @@ class AdminService:
             "remarks": None,
             "timestamp": datetime.utcnow()
         })
+
+    async def list_user_transactions(self, user_id: str, limit: int = 50):
+        if not ObjectId.is_valid(user_id):
+            raise ValueError("Invalid user ID")
+
+        user = await self.user_repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        transactions = await self.tx_repo.list_by_user(user_id, limit)
+        return serialize_mongo(transactions)
 
     # ========================
     # LOAN OVERSIGHT

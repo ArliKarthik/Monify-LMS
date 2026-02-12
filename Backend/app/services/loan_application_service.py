@@ -4,6 +4,7 @@ from app.repositories.loan_application_repository import LoanApplicationReposito
 from app.repositories.user_repository import UserRepository
 from app.enums.loan import LoanApplicationStatus, SystemDecision
 from app.enums.user import KYCStatus, UserApprovalStatus
+from app.services.credit_rule_service import CreditRuleService
  
  
 # =====================================================
@@ -52,6 +53,7 @@ class LoanApplicationService:
     def __init__(self):
         self.repo = LoanApplicationRepository()
         self.user_repo = UserRepository()
+        self.credit_rule_service = CreditRuleService()
  
     # -------------------------------------------------
     # CREATE LOAN APPLICATION
@@ -73,7 +75,7 @@ class LoanApplicationService:
             return str(existing["_id"]), True
  
         cibil = calculate_cibil(payload.dict())
-        decision = system_decision(cibil)
+        decision = await self.credit_rule_service.evaluate_cibil(cibil)
  
         interest = (
             8.5 if cibil >= 750 else
