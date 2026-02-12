@@ -326,39 +326,77 @@ class LoanManagerService:
         if loan_app.get("status") == LoanApplicationStatus.FINALIZED:
             raise ValueError("Loan already finalized")
 
-        if not loan_app.get("escalated", False):
-            raise ValueError("Only escalated loans require finalization")
-
+        # Allow finalize for ANY approved loan (not only escalated)
         if loan_app["status"] != LoanApplicationStatus.APPROVED:
             raise ValueError("Loan must be approved before finalization")
 
-        # If no active loan exists yet and interest/tenure provided, create active loan and EMIs
-        if not loan_app.get("active_loan_id") and interest_rate is not None and tenure_months:
-            active_id, emi_amt = await self._create_active_loan_and_emis(
-                loan_app,
-                interest_rate=interest_rate,
-                tenure_months=tenure_months
-            )
+        # If an active loan already exists and manager provided new terms, update active loan's terms
+        if loan_app.get("active_loan_id"):
+            active_id = loan_app.get("active_loan_id")
 
-            # Attempt disbursement if not already disbursed
-            if not loan_app.get("disbursed"):
-                try:
-                    principal = convert_decimal(loan_app.get("loan_amount"))
-                    await self.account_service.deposit(str(loan_app["user_id"]), principal)
-                    await self.loan_app_repo.collection.update_one(
-                        {"_id": loan_app["_id"]},
-                        {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}
-                    )
-                except Exception:
-                    await self.audit_repo.create({
-                        "actor_id": manager_id,
-                        "actor_role": "LOAN_MANAGER",
-                        "action": "DISBURSE_FAILED",
-                        "entity_type": "LOAN_APPLICATION",
-                        "entity_id": loan_id,
-                        "timestamp": datetime.utcnow()
-                    })
+            if interest_rate is not None and tenure_months:
+                # recompute EMI using principal and new terms
+                principal = convert_decimal(loan_app.get("loan_amount"))
+                rate = (
+                    float(interest_rate.to_decimal())
+                    if hasattr(interest_rate, "to_decimal")
+                    else float(interest_rate)
+                )
+                emi_amt = calculate_emi(principal, rate, tenure_months)
 
+                # update active loan record
+                await self.loan_repo.collection.update_one(
+                    {"_id": ObjectId(active_id)},
+                    {
+                        "$set": {
+                            "interest_rate": rate,
+                            "tenure_months": tenure_months,
+                            "emi_amount": emi_amt,
+                            "updated_at": datetime.utcnow()
+                        }
+                    }
+                )
+
+                # update loan application snapshot fields
+                await self.loan_app_repo.collection.update_one(
+                    {"_id": loan_app["_id"]},
+                    {
+                        "$set": {
+                            "interest_rate": interest_rate,
+                            "tenure_months": tenure_months,
+                            "emi_preview": emi_amt
+                        }
+                    }
+                )
+        else:
+            # No active loan yet: create it if manager provided terms
+            if interest_rate is not None and tenure_months:
+                active_id, emi_amt = await self._create_active_loan_and_emis(
+                    loan_app,
+                    interest_rate=interest_rate,
+                    tenure_months=tenure_months
+                )
+
+                # Attempt disbursement if not already disbursed
+                if not loan_app.get("disbursed"):
+                    try:
+                        principal = convert_decimal(loan_app.get("loan_amount"))
+                        await self.account_service.deposit(str(loan_app["user_id"]), principal)
+                        await self.loan_app_repo.collection.update_one(
+                            {"_id": loan_app["_id"]},
+                            {"$set": {"disbursed": True, "disbursed_at": datetime.utcnow()}}
+                        )
+                    except Exception:
+                        await self.audit_repo.create({
+                            "actor_id": manager_id,
+                            "actor_role": "LOAN_MANAGER",
+                            "action": "DISBURSE_FAILED",
+                            "entity_type": "LOAN_APPLICATION",
+                            "entity_id": loan_id,
+                            "timestamp": datetime.utcnow()
+                        })
+
+        # mark finalized (manager finalization is allowed for any approved loan)
         await self.loan_app_repo.collection.update_one(
             {"_id": ObjectId(loan_id)},
             {
@@ -373,14 +411,13 @@ class LoanManagerService:
         await self.audit_repo.create({
             "actor_id": manager_id,
             "actor_role": "LOAN_MANAGER",
-            "action": "ESCALATED_LOAN_FINALIZED",
+            "action": "LOAN_FINALIZED",
             "entity_type": "LOAN_APPLICATION",
             "entity_id": loan_id,
             "timestamp": datetime.utcnow()
         })
 
-        return {"message": "Escalated loan finalized successfully"}
-
+        return {"message": "Loan finalized successfully"}
     # =====================================================
     # LIST FINALIZED LOANS
     # =====================================================
