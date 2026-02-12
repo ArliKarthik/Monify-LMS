@@ -45,9 +45,12 @@ class LoanApplicationRepository:
             "user_id": ObjectId(user_id),
             "status": {
                 "$in": [
-                    LoanApplicationStatus.APPROVED,
+                    LoanApplicationStatus.PENDING,
                     LoanApplicationStatus.MANUAL_REVIEW,
-                    LoanApplicationStatus.PENDING
+                    LoanApplicationStatus.UNDER_REVIEW,
+                    LoanApplicationStatus.ESCALATED,
+                    LoanApplicationStatus.APPROVED,
+                    LoanApplicationStatus.FINALIZED
                 ]
             }
         })

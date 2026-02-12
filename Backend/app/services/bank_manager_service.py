@@ -4,6 +4,7 @@ from typing import Optional
 from app.repositories.user_repository import UserRepository
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.loan_application_repository import LoanApplicationRepository
+from app.repositories.loan_repository import LoanRepository
 from app.repositories.account_repository import AccountRepository
 
 from app.enums.user import KYCStatus, UserApprovalStatus
@@ -15,6 +16,7 @@ class BankManagerService:
     def __init__(self):
         self.user_repo = UserRepository()
         self.loan_repo = LoanApplicationRepository()
+        self.active_loan_repo = LoanRepository()
         self.audit_repo = AuditLogRepository()
         self.account_repo = AccountRepository()  # ✅ FIXED
 
@@ -182,6 +184,9 @@ class BankManagerService:
         active_loans = await self.loan_repo.count_active_loans(user_id)
         if active_loans > 0:
             raise ValueError("User has active loans")
+        active_disbursed = await self.active_loan_repo.count_active_by_user(user_id)
+        if active_disbursed > 0:
+            raise ValueError("User has active loans")
 
         await self.user_repo.soft_delete_user(
             user_id=user_id,
@@ -221,6 +226,9 @@ class BankManagerService:
         if decision == DeleteDecision.APPROVE:
             active_loans = await self.loan_repo.count_active_loans(user_id)
             if active_loans > 0:
+                raise ValueError("User has active loans")
+            active_disbursed = await self.active_loan_repo.count_active_by_user(user_id)
+            if active_disbursed > 0:
                 raise ValueError("User has active loans")
 
             await self.user_repo.soft_delete_user(

@@ -10,6 +10,7 @@ class LoanType(str, Enum):
 class LoanApplicationStatus(str, Enum):
     PENDING = "PENDING"
     MANUAL_REVIEW = "MANUAL_REVIEW"   # loan manager reviewing
+    UNDER_REVIEW = "UNDER_REVIEW"
     ESCALATED = "ESCALATED"           # 🔥 ADD THIS
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
