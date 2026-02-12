@@ -16,20 +16,20 @@ const Hero = () => {
 
   return (
     <>
-    <section className="pt-24 pb-20 px-6 sm:px-10 lg:px-16 bg-gradient-to-br from-green-100 via-white to-green-100">
-        <div className="max-w-7xl mx-auto">
+    <section className="min-h-screen px-20 flex items-center bg-gradient-to-r from-green-500 via-emerald-500 to-green-300">
+      <div className="max-w-7xl mx-auto w-full px-6 sm:px-10 lg:px-16">
           <div className="grid md:grid-cols-2 gap-12 items-center">
             <div>
-              <h1 className="text-5xl font-bold text-gray-900 mb-6">
+              <h1 className="text-5xl font-bold text-white mb-6">
                 Fast, Secure & Smart Loan Management
               </h1>
-              <p className="text-xl text-gray-600 mb-8">
+              <p className="text-xl text-white/80 mb-8">
                 Apply for loans easily and track approvals in one place.
               </p>
               <div className="flex flex-wrap gap-4">
                 <button 
                 onClick={() => navigate("/register")}
-                className="px-8 py-4 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold text-lg transition-colors shadow-lg shadow-blue-200">
+                className="px-8 py-4 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold text-lg transition-colors shadow-lg shadow-black/30">
                   Get Started
                 </button>
                 <button 
@@ -40,7 +40,7 @@ const Hero = () => {
               </div>
             </div>
             <div className="relative">
-              <div className="rounded-2xl overflow-hidden shadow-2xl border-8 border-white">
+              <div className="rounded-2xl overflow-hidden shadow-2xl backdrop-blur-lg bg-white/10 border border-white/20">
                 <img
                   src="https://images.unsplash.com/photo-1758524944006-ba8116008496?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxmaW50ZWNoJTIwbW9iaWxlJTIwYmFua2luZ3xlbnwxfHx8fDE3NzAwMjk3Njd8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral"
                   alt="Loan Management"
@@ -52,9 +52,9 @@ const Hero = () => {
         </div>
       </section>
 
-      <section className="py-16 px-28 bg-gray-50">
+      <section className="py-16 px-24 bg-gray-50">
         {/* KEY FEATURES SECTION */}
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-7xl mx-auto px-6 sm:px-10 lg:px-16">
           <h2 className="text-4xl font-bold text-gray-900 text-center mb-12">Key Features</h2>
           <div className="grid md:grid-cols-3 gap-8">
             <div className="bg-white p-8 rounded-xl shadow-md hover:shadow-xl transition-shadow border border-gray-100">
@@ -144,7 +144,7 @@ const Hero = () => {
           </section>
       
           {/* ELIGIBILITY CRITERIA SECTION */}
-            <section className="py-20 px-6 bg-green-50">
+            <section className="py-20 px-16 bg-green-50">
               <div className="max-w-4xl mx-auto">
                 <h2 className="text-4xl font-bold text-gray-900 text-center mb-12">Who Can Apply?</h2>
                 <div className="bg-white rounded-2xl shadow-lg p-10">
