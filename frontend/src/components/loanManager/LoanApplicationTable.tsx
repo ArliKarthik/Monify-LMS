@@ -3,19 +3,14 @@ import type { LoanApplicationDTO } from "../../types/loan";
 
 interface Props {
   loans: LoanApplicationDTO[];
-  onApprove: (loan: LoanApplicationDTO) => void;
-  onReject: (loan: LoanApplicationDTO) => void;
-  onEscalate: (loan: LoanApplicationDTO) => void;
-  onFinalize: (loan: LoanApplicationDTO) => void;
+  onView?: (loan: LoanApplicationDTO) => void;
+  onApprove?: (loan: LoanApplicationDTO) => void;
+  onReject?: (loan: LoanApplicationDTO) => void;
+  onEscalate?: (loan: LoanApplicationDTO) => void;
+  onFinalize?: (loan: LoanApplicationDTO) => void;
 }
 
-const LoanApplicationTable: React.FC<Props> = ({
-  loans,
-  onApprove,
-  onReject,
-  onEscalate,
-  onFinalize,
-}) => {
+const LoanApplicationTable: React.FC<Props> = ({ loans, onView }) => {
   return (
     <div className="overflow-x-auto bg-white rounded shadow">
       <table className="min-w-full divide-y divide-gray-200">
@@ -48,30 +43,12 @@ const LoanApplicationTable: React.FC<Props> = ({
                 <td className="px-4 py-2 text-sm">{l.loan_status}</td>
                 <td className="px-4 py-2 text-sm">{l.system_decision ?? "-"}</td>
                 <td className="px-4 py-2 text-sm">{(l.applied_at ?? l.created_at) ?? "-"}</td>
-                <td className="px-4 py-2 text-sm text-center space-x-2">
+                <td className="px-4 py-2 text-sm text-center">
                   <button
-                    className="bg-green-500 text-white px-2 py-1 rounded text-xs"
-                    onClick={() => onApprove(l)}
+                    className="bg-blue-600 text-white px-3 py-1 rounded text-xs"
+                    onClick={() => onView ? onView(l) : undefined}
                   >
-                    Approve
-                  </button>
-                  <button
-                    className="bg-red-500 text-white px-2 py-1 rounded text-xs"
-                    onClick={() => onReject(l)}
-                  >
-                    Reject
-                  </button>
-                  <button
-                    className="bg-yellow-500 text-white px-2 py-1 rounded text-xs"
-                    onClick={() => onEscalate(l)}
-                  >
-                    Escalate
-                  </button>
-                  <button
-                    className="bg-white border border-green-600 text-green-700 px-2 py-1 rounded text-xs"
-                    onClick={() => onFinalize(l)}
-                  >
-                    Finalize
+                    View
                   </button>
                 </td>
               </tr>

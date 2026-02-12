@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { LoanManagerService } from "../../services/loanManager.service";
 import type { LoanApplicationDTO } from "../../types/loan";
 import LoanApplicationTable from "../../components/loanManager/LoanApplicationTable";
+import LoanViewModal from "../../components/loanManager/LoanViewModal";
 
 const LoanHistory = () => {
   const [loans, setLoans] = useState<LoanApplicationDTO[]>([]);
+  const [selectedLoan, setSelectedLoan] = useState<LoanApplicationDTO | null>(null);
+  const [showView, setShowView] = useState(false);
 
   useEffect(() => {
     fetchLoans();
@@ -25,11 +28,16 @@ const LoanHistory = () => {
 
       <LoanApplicationTable
         loans={loans}
-        onApprove={() => {}}
-        onReject={() => {}}
-        onEscalate={() => {}}
-        onFinalize={() => {}}
+        onView={(loan) => { setSelectedLoan(loan); setShowView(true); }}
       />
+
+      {showView && selectedLoan && (
+        <LoanViewModal
+          loan={selectedLoan}
+          onClose={() => { setSelectedLoan(null); setShowView(false); }}
+          onSaved={() => fetchLoans()}
+        />
+      )}
     </div>
   );
 };
