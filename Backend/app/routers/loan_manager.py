@@ -146,22 +146,6 @@ async def get_escalated_loans(
         )
  
     return await service.list_escalated_loans()
-
-
-# =========================
-# FINALIZED LOANS
-# =========================
-@router.get("/applications/finalized")
-async def get_finalized_loans(
-    auth: AuthContext = Depends(get_current_user)
-):
-    if auth.role != Role.LOAN_MANAGER:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Loan Manager access required"
-        )
-
-    return await service.list_finalized_loans()
  
 # =========================
 # FINALIZATION

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { LoanManagerService } from "../../services/loanManager.service";
 import type { LoanApplicationDTO } from "../../types/loan";
-
 import LoanApplicationTable from "../../components/loanManager/LoanApplicationTable";
 import LoanDecisionModal from "../../components/loanManager/LoanDecisionModal";
 import { EscalationModal } from "../../components/loanManager/EscalationModal";
@@ -277,6 +276,7 @@ const LoanManagerDashboard = () => {
           loan={selectedLoan}
           onClose={closeAll}
           onSaved={() => fetchLoans()}
+          context="dashboard"
         />
       )}
     </div>
