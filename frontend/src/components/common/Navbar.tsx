@@ -2,9 +2,6 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import logo from "../../assets/monify-logo.png";
 
-import Login from "../auth/Login";
-import Register from "../auth/Register";
-
 import { AuthService } from "../../services/auth.service";
 import type { Role } from "../../types/auth";
 
@@ -16,8 +13,6 @@ interface Props {
 const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [internalRole, setInternalRole] = useState<Role | null>(null);
 
   const role = propRole ?? internalRole;
@@ -110,14 +105,14 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
             {!role && (
               <>
                 <button
-                  onClick={() => setIsLoginModalOpen(true)}
+                  onClick={() => navigate("/login")}
                   className="hover:text-green-600 transition"
                 >
                   Login
                 </button>
 
                 <button
-                  onClick={() => setIsRegisterModalOpen(true)}
+                  onClick={() => navigate("/register")}
                   className="bg-green-600 text-white px-4 py-1.5 rounded hover:bg-green-700 transition"
                 >
                   Register
@@ -166,7 +161,7 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
               <>
                 <button
                   onClick={() => {
-                    setIsLoginModalOpen(true);
+                    navigate("/login");
                     setMobileOpen(false);
                   }}
                   className="block w-full text-left"
@@ -176,7 +171,7 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
 
                 <button
                   onClick={() => {
-                    setIsRegisterModalOpen(true);
+                    navigate("/register");
                     setMobileOpen(false);
                   }}
                   className="block w-full text-left"
@@ -213,30 +208,6 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
           </div>
         )}
       </nav>
-
-      {/* Login Modal */}
-      <Login
-        isOpen={isLoginModalOpen}
-        onClose={() => setIsLoginModalOpen(false)}
-        onSwitchToRegister={() => {
-          setIsLoginModalOpen(false);
-          setIsRegisterModalOpen(true);
-        }}
-        setRole={(r) => {
-          setRole(r as Role);
-          setIsLoginModalOpen(false);
-        }}
-      />
-
-      {/* Register Modal */}
-      <Register
-        isOpen={isRegisterModalOpen}
-        onClose={() => setIsRegisterModalOpen(false)}
-        onSwitchToLogin={() => {
-          setIsRegisterModalOpen(false);
-          setIsLoginModalOpen(true);
-        }}
-      />
     </>
   );
 };

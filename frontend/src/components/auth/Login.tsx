@@ -13,10 +13,8 @@ import { AuthService } from "../../services/auth.service";
 type LoginType = "user" | "admin" | "manager";
 
 interface LoginProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSwitchToRegister: () => void;
-  setRole: (role: string | null) => void;
+  isOpen?: boolean;
+  setRole?: (role: string | null) => void;
 }
 
 // ============================================
@@ -24,13 +22,9 @@ interface LoginProps {
 // ============================================
 
 const Login = ({
-  isOpen,
-  onClose,
-  onSwitchToRegister,
-  setRole,
+  isOpen = true,
+  setRole = () => {},
 }: LoginProps) => {
-  if (!isOpen) return null;
-
   const navigate = useNavigate();
 
   const [loginType, setLoginType] = useState<LoginType>("user");
@@ -38,6 +32,8 @@ const Login = ({
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+
+  if (!isOpen) return null;
 
   // ====================================
   // Handle Login

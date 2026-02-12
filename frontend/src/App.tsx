@@ -19,6 +19,8 @@ import BankManagerDashboard from "./pages/bankManager/BankManagerDashboard";
 // Public
 import Home from "./pages/Home";
 import Hero from "./components/Homepage/Hero";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
 
 // User
 import UserDashboard from "./pages/user/UserDashboard";
@@ -76,6 +78,8 @@ function App() {
         <Route path="/home" element={<Home  />}>
         <Route index element={<Hero />} />
       </Route>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
 
         {/* USER */}
         <Route
