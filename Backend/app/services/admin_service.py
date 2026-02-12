@@ -155,7 +155,12 @@ class AdminService:
             "timestamp": datetime.utcnow()
         })
 
-    async def list_user_transactions(self, user_id: str, limit: int = 50):
+    async def list_user_transactions(
+        self,
+        user_id: str,
+        skip: int = 0,
+        limit: int = 10
+    ):
         if not ObjectId.is_valid(user_id):
             raise ValueError("Invalid user ID")
 
@@ -163,8 +168,21 @@ class AdminService:
         if not user:
             raise ValueError("User not found")
 
-        transactions = await self.tx_repo.list_by_user(user_id, limit)
-        return serialize_mongo(transactions)
+        total = await self.tx_repo.count_by_user(user_id)
+
+        transactions = await self.tx_repo.list_by_user(
+            user_id=user_id,
+            skip=skip,
+            limit=limit
+        )
+
+        return {
+            "transactions": serialize_mongo(transactions),
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
+
 
     # ========================
     # LOAN OVERSIGHT

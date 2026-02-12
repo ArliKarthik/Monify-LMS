@@ -3,8 +3,7 @@ import { AuditService } from "../../../services/audit.service";
 import type { AuditLog } from "../../../services/audit.service";
 
 import { useState, useEffect, useMemo } from "react";
-// import { LoanManagerService } from "../../../services/loanManager.service";
-// import { BankManagerService } from "../../../services/bankManager.service";
+import Pagination from "../../common/Pagination";
 
 interface Props {
   manager: Manager;
@@ -13,48 +12,41 @@ interface Props {
 
 const ManagerDetailsModal = ({ manager, onClose }: Props) => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
-  //  const [loading, setLoading] = useState(false);
-  // const [users, setUsers] = useState<any[]>([]);
-  // const [applications, setApplications] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"PERSONAL" | "ACTIVITY">("PERSONAL");
-
   const isLoanManager = manager.role === "LOAN_MANAGER";
+  const [total, setTotal] = useState(0);
+  const [skip, setSkip] = useState(0);
+  const limit = 10; // logs per page
+  const currentPage = Math.floor(skip / limit) + 1;
+  const totalPages = Math.ceil(total / limit);
 
-  // ====================================
-  // Fetch data based on role
-  // ====================================
-  // useEffect(() => {
-  //   if (manager.role === "LOAN_MANAGER") {
-  //     LoanManagerService.listApplications()
-  //       .then(setApplications)
-  //       .catch(console.error);
-  //   }
-  // }, [manager.role]);
-
-  // useEffect(() => {
-  //   if (manager.role === "BANK_MANAGER") {
-  //     BankManagerService.listUsers()
-  //       .then(setUsers)
-  //       .catch(console.error);
-  //   }
-  // }, [manager.role]);
+  const handlePageChange = (page: number) => {
+    const newSkip = (page - 1) * limit;
+    setSkip(newSkip);
+  };
 
   useEffect(() => {
     const fetchAuditLogs = async () => {
       try {
         const response = await AuditService.getManagerLogs(
-          manager.manager_id   // 🔥 pass BM001
+          manager.manager_id,
+          skip,
+          limit
         );
 
         setLogs(response.logs);
+        setTotal(response.total);
       } catch (error) {
         console.error("Audit fetch error:", error);
       }
     };
 
     fetchAuditLogs();
-  }, [manager]);
+  }, [manager, skip]);
 
+  useEffect(() => {
+    setSkip(0);
+  }, [manager]);
 
 
   // ====================================
@@ -173,6 +165,11 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                         </tr>
                       ))}
                     </tbody>
+                    <Pagination
+                      currentPage={currentPage}
+                      totalPages={totalPages}
+                      onPageChange={handlePageChange}
+                    />
                   </table>
                 )}
               </>
@@ -212,6 +209,11 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                         </tr>
                       ))}
                     </tbody>
+                    <Pagination
+                      currentPage={currentPage}
+                      totalPages={totalPages}
+                      onPageChange={handlePageChange}
+                    />
                   </table>
                 )}
               </>

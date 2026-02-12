@@ -157,6 +157,7 @@ async def request_user_deletion(
 @router.get("/users/{user_id}/transactions")
 async def get_user_transactions(
     user_id: str,
+    skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     auth: AuthContext = Depends(get_current_user)
 ):
@@ -167,7 +168,9 @@ async def get_user_transactions(
         )
 
     try:
-        return await service.list_user_transactions(user_id, limit)
+        return await service.list_user_transactions(user_id=user_id,
+            skip=skip,
+            limit=limit)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
