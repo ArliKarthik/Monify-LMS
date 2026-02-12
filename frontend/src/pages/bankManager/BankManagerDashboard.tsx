@@ -117,6 +117,7 @@ const kycBadgeClass = (status?: KYCStatus) => {
 
 const BankManagerDashboard = () => {
   const navigate = useNavigate();
+  const toast = useToast();
   const [rows, setRows] = useState<BankUserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -341,7 +342,6 @@ const BankManagerDashboard = () => {
             <img src={monifyLogo} alt="Monify" className="h-8 w-auto" />
           </div>
           <nav className="flex items-center gap-6 text-sm text-gray-800">
-            <button type="button" className="hover:text-black">Dashboard</button>
             <button type="button" className="hover:text-black">Managers</button>
             <button type="button" className="hover:text-black">Users</button>
             <button type="button" onClick={handleLogout} className="font-semibold text-red-600 hover:text-red-700">
