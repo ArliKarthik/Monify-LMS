@@ -80,7 +80,13 @@ const Register = ({
   // ====================================
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+    <div className="min-h-screen bg-gray-100 relative flex items-center justify-center">
+      <button
+        onClick={() => navigate("/home")}
+        className="absolute top-6 left-6 text-green-600 hover:text-green-700 font-medium"
+      >
+        ← Back to Home
+      </button>
       <div className="w-full max-w-md bg-white p-8 rounded-lg shadow-md">
         <h2 className="text-2xl font-bold text-center mb-6">
           User Registration
@@ -171,7 +177,7 @@ const Register = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:bg-gray-400"
+              className="flex-1 bg-green-600 text-white py-2 rounded hover:bg-green-700 disabled:bg-gray-400"
             >
               {isLoading ? "Registering..." : "Register"}
             </button>

@@ -103,7 +103,14 @@ const Login = ({
   // ====================================
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
+    <div className="min-h-screen bg-gray-100 relative flex items-center justify-center">
+      <button
+        onClick={() => navigate("/home")}
+        className="absolute top-6 left-6 text-green-600 hover:text-green-700 font-medium"
+      >
+        ← Back to Home
+      </button>
+      
       <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
         <h2 className="text-2xl font-bold text-center mb-6">
           Monify - Login
@@ -123,7 +130,7 @@ const Login = ({
               }}
               className={`flex-1 py-2 px-4 rounded ${
                 loginType === type
-                  ? "bg-blue-600 text-white"
+                  ? "bg-green-600 text-white"
                   : "bg-gray-200 text-gray-700"
               }`}
             >
@@ -151,7 +158,7 @@ const Login = ({
               type="text"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
               placeholder={
                 loginType === "user"
                   ? "Enter Aadhaar number"
@@ -172,7 +179,7 @@ const Login = ({
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
               placeholder="Enter password"
               required
             />
@@ -187,7 +194,7 @@ const Login = ({
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:bg-gray-400"
+            className="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400"
           >
             {isLoading ? "Logging in..." : "Login"}
           </button>
@@ -198,7 +205,7 @@ const Login = ({
             <button
               type="button"
               onClick={() => navigate("/register")}
-              className="text-blue-600 hover:underline"
+              className="text-green-600 hover:underline"
             >
               Don&apos;t have an account? Register
             </button>

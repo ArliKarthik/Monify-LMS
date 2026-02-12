@@ -86,22 +86,26 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
     <>
       <nav
         className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-          scrolled ? "bg-white shadow-md" : "bg-white/95"
+          scrolled
+            ? "bg-white/40 backdrop-blur-xl border-b border-white/30 shadow-sm"
+            : "bg-transparent"
         }`}
       >
-        <div className="w-full h-16 flex items-center justify-between px-6 lg:px-10">
+        <div className="w-full h-20 flex items-center justify-between px-6 lg:px-10">
 
           {/* Logo */}
           <img
             src={logo}
             alt="Monify"
-            className="h-10 cursor-pointer"
+            className="h-12 cursor-pointer"
             onClick={() => navigate("/home")}
           />
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-8 text-sm font-medium">
-
+          <div className={`hidden md:flex items-center gap-8 text-md font-medium transition ${
+              scrolled ? "text-gray-800" : "text-black"
+            }`}
+          >
             {!role && (
               <>
                 <button
@@ -147,8 +151,9 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
 
           {/* Mobile Hamburger */}
           <button
-            className="md:hidden text-2xl"
-            onClick={() => setMobileOpen(!mobileOpen)}
+            className={`md:hidden text-2xl transition ${
+              scrolled ? "text-gray-800" : "text-white"
+            }`}
           >
             ☰
           </button>
