@@ -41,6 +41,17 @@ export interface User {
     pincode: string;
   };
 
+  nominee?: {
+    name?: string;
+    relation?: string;
+  };
+
+  guarantor?: {
+    name?: string;
+    relation?: string;
+    contact_no?: string;
+  };
+
   // ⚠️ Derived / frontend-only fields
   loanAmount?: number;
   loanStatus?: LoanStatus;

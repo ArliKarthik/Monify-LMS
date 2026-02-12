@@ -122,20 +122,42 @@ class LoanApplicationService:
             "idempotency_key": idempotency_key,
             "idempotency_created_at": datetime.utcnow()
         }
+ 
+        loan_id = await self.repo.create(loan_doc)
+        return str(loan_id), False
 
-        try:
-            loan_id = await self.repo.create(loan_doc)
-            return str(loan_id), False
-        except DuplicateKeyError:
-            existing = await self.repo.find_by_idempotency_key(idempotency_key)
-            if existing:
-                created_at = existing.get("idempotency_created_at") or existing.get("applied_at")
-                if created_at and self._is_idempotency_expired(created_at):
-                    raise IdempotencyKeyExpired(
-                        "Idempotency key expired. Please retry with a new key."
-                    )
-                return str(existing["_id"]), True
-            raise
+    # -------------------------------------------------
+    # PREVIEW (server-side EMI + decision) - NO PERSIST
+    # -------------------------------------------------
+    async def preview_loan(self, user_id: str, payload):
+        user = await self.user_repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        # Validate that KYC completed and approved before preview/apply
+        await self._validate_user_eligibility(user)
+
+        cibil = calculate_cibil(payload.dict())
+        decision = await self.credit_rule_service.evaluate_cibil(cibil)
+
+        interest = (
+            8.5 if cibil >= 750 else
+            11.5 if cibil >= 650 else
+            14.0
+        )
+
+        emi = calculate_emi(
+            payload.loan_amount,
+            interest,
+            payload.tenure_months
+        )
+
+        return {
+            "cibil_score": cibil,
+            "system_decision": decision,
+            "interest_rate": interest,
+            "emi_preview": emi
+        }
  
     # -------------------------------------------------
     # GET SINGLE LOAN
@@ -193,3 +215,23 @@ class LoanApplicationService:
  
         if user.get("is_minor", False):
             raise ValueError("Minor users are not eligible for loans")
+
+        # Block second loan applications until previous loan is fully closed.
+        open_loan_count = await self.repo.collection.count_documents({
+            "user_id": user["_id"],
+            "status": {
+                "$in": [
+                    LoanApplicationStatus.PENDING,
+                    LoanApplicationStatus.MANUAL_REVIEW,
+                    LoanApplicationStatus.ESCALATED,
+                    LoanApplicationStatus.APPROVED,
+                    LoanApplicationStatus.FINALIZED
+                ]
+            }
+        })
+
+        if open_loan_count > 0:
+            raise ValueError(
+                "You already have an existing pending/active loan. "
+                "Close the current loan before applying for a new one."
+            )

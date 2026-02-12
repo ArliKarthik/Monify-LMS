@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useToast } from "../../context/ToastContext";
 import type { LoanApplicationDTO } from "../../types/loan";
 import { LoanManagerService } from "../../services/loanManager.service";
 
@@ -31,12 +32,12 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
     setSubmitting(true);
     try {
       await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "APPROVE" as any });
-      alert("Loan approved");
+      toast.push({ type: 'success', message: 'Loan approved' });
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
       console.error(err);
-      alert(err?.response?.data?.detail ?? "Failed to approve");
+      toast.push({ type: 'error', message: 'Failed to approve' });
     } finally {
       setSubmitting(false);
     }
@@ -47,12 +48,12 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
     setSubmitting(true);
     try {
       await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "REJECT" as any, reason });
-      alert("Loan rejected");
+      toast.push({ type: 'success', message: 'Loan rejected' });
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
       console.error(err);
-      alert(err?.response?.data?.detail ?? "Failed to reject");
+      toast.push({ type: 'error', message: 'Failed to reject' });
     } finally {
       setSubmitting(false);
     }
@@ -60,18 +61,18 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
   const doEscalate = async () => {
     if (!reason) {
-      alert("Please provide a reason to escalate");
+      toast.push({ type: 'error', message: 'Please provide a reason to escalate' });
       return;
     }
     setSubmitting(true);
     try {
       await LoanManagerService.escalateLoan(loan.loan_id, { reason });
-      alert("Loan escalated");
+      toast.push({ type: 'success', message: 'Loan escalated' });
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
       console.error(err);
-      alert(err?.response?.data?.detail ?? "Failed to escalate");
+      toast.push({ type: 'error', message: 'Failed to escalate' });
     } finally {
       setSubmitting(false);
     }
@@ -79,26 +80,24 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
   const doFinalize = async () => {
     if (!finalInterest || !finalTenure) {
-      alert("Please enter interest rate and tenure");
+      toast.push({ type: 'error', message: 'Please enter interest rate and tenure' });
       return;
     }
     setSubmitting(true);
     try {
       await LoanManagerService.finalizeLoan(loan.loan_id, { interest_rate: Number(finalInterest), tenure_months: Number(finalTenure) });
-      alert("Loan finalized");
+      toast.push({ type: 'success', message: 'Loan finalized' });
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
       console.error(err);
-      alert(err?.response?.data?.detail ?? "Failed to finalize");
+      toast.push({ type: 'error', message: 'Failed to finalize' });
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Determine which action buttons to render based on context
-  const showAnyActions = context === "dashboard";
-  const showFinalizeOnlyInEscalated = context === "escalated";
+  const toast = useToast();
 
   return (
     <div className="fixed inset-0 flex items-center justify-center z-50">

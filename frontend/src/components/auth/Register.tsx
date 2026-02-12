@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthService } from "../../services/auth.service";
+import { useToast } from "../../context/ToastContext";
 
 interface RegisterProps {
   isOpen: boolean;
@@ -21,9 +22,9 @@ const Register = ({
   onClose,
   onSwitchToLogin,
 }: RegisterProps) => {
-  if (!isOpen) return null;
-
   const navigate = useNavigate();
+  const toast = useToast();
+  if (!isOpen) return null;
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -67,8 +68,7 @@ const Register = ({
         aadhaar,
         password,
       });
-
-      alert("Registration successful! Please login.");
+      toast.push({ type: 'success', message: 'Registration successful! Please login.' });
       navigate("/login");
     } catch (err: any) {
       console.error("Registration error:", err);

@@ -70,7 +70,10 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
       { label: "Users", path: "/admin/users" },
       { label: "Escalated Loans", path: "/admin/escalated-loans" },
     ],
-    USER: [{ label: "Dashboard", path: "/user/dashboard" }],
+    USER: [
+      { label: "Dashboard", path: "/user/dashboard" },
+      { label: "Profile", path: "/user/profile" },
+    ],
     LOAN_MANAGER: [
       { label: "Dashboard", path: "/loan-manager/dashboard" },
       { label: "Escalated", path: "/loan-manager/escalated" },

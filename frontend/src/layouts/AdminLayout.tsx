@@ -4,12 +4,11 @@ import Footer from "../components/common/Footer";
 
 const AdminLayout = () => {
   return (
-    <div className="flex flex-col min-h-screen w-full">
+    <div className="flex flex-col min-h-screen w-full bg-gray-100">
       <Navbar />
 
-      <main className="flex-1 pt-24 bg-gray-50 w-full">
-        {/* FULL WIDTH CONTENT */}
-        <div className="w-full max-w-none px-6">
+      <main className="flex-1 pt-24 w-full">
+        <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
           <Outlet />
         </div>
       </main>
