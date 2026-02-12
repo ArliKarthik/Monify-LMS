@@ -1,6 +1,7 @@
 from datetime import datetime
 from bson import ObjectId
-
+from bson.decimal128 import Decimal128
+from app.repositories.user_repository import UserRepository
 from app.auth.password import hash_password
 from app.enums.role import Role
 from app.enums.loan import LoanApplicationStatus
@@ -21,6 +22,10 @@ class AdminService:
         self.loan_repo = LoanApplicationRepository()
         self.audit_repo = AuditLogRepository()
         self.tx_repo = TransactionRepository()
+    def _convert_decimal(self, value):
+        if isinstance(value, Decimal128):
+            return float(value.to_decimal())
+        return float(value) if value is not None else None
 
     # ========================
     # MANAGER MANAGEMENT
@@ -173,7 +178,11 @@ class AdminService:
                 "loan_id": str(loan["_id"]),
                 "user_id": str(loan.get("user_id")),
                 "loan_status": loan.get("status"),
-                "loan_amount": loan.get("loan_amount"),
+                "loan_amount": self._convert_decimal(loan.get("loan_amount")),
+                "loan_type": loan.get("loan_type"),
+                "tenure_months": loan.get("tenure_months"),
+                "interest_rate": self._convert_decimal(loan.get("interest_rate")),
+                "emi_preview": self._convert_decimal(loan.get("emi_preview")),
             })
 
         return loans
@@ -187,14 +196,33 @@ class AdminService:
 
         loans = []
         async for loan in cursor:
+            user_doc = None
+            try:
+                user_doc = await self.user_repo.find_by_id(str(loan["user_id"]))
+            except Exception:
+                user_doc = None
+
             loans.append({
                 "loan_id": str(loan["_id"]),
                 "user_id": str(loan["user_id"]),
-                "status": loan.get("status"),
+                "user_name": user_doc.get("name") if user_doc else None,
+                "loan_status": loan.get("status"),
                 "system_decision": loan.get("system_decision"),
                 "escalated_reason": loan.get("escalated_reason"),
                 "escalated_at": loan.get("escalated_at").isoformat()
-                if loan.get("escalated_at") else None
+                if loan.get("escalated_at") else None,
+                "loan_amount": self._convert_decimal(loan.get("loan_amount")),
+                "loan_type": loan.get("loan_type"),
+                "tenure_months": loan.get("tenure_months"),
+                "interest_rate": self._convert_decimal(loan.get("interest_rate")),
+                "emi_preview": self._convert_decimal(loan.get("emi_preview")),
+                "cibil_score": loan.get("cibil_score"),
+                "decision_reason": loan.get("decision_reason"),
+                "active_loan_id": str(loan.get("active_loan_id")) if loan.get("active_loan_id") else None,
+                "applied_at": loan.get("applied_at"),
+                "finalized_at": loan.get("finalized_at"),
+                "disbursed": loan.get("disbursed", False),
+                "disbursed_at": loan.get("disbursed_at")
             })
 
         return loans
