@@ -3,13 +3,14 @@ import type { User } from "../../../types/user";
 import noDataImg from "../../../assets/no-data.png";
 import Pagination from "../../common/Pagination";
 
-
 interface Props {
   users: User[];
   onView: (user: User) => void;
+  onRequestDeletion: (user: User) => void; // NEW
 }
 
-const UserTable = ({ users, onView }: Props) => {
+
+const UserTable = ({ users, onView, onRequestDeletion }: Props) => {
   const ITEMS_PER_PAGE = 5;
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -168,13 +169,33 @@ const UserTable = ({ users, onView }: Props) => {
             <td>
               <StatusBadge value={u.accountStatus} />
             </td>
-            <td>
+            <td className="flex justify-center gap-3">
               <button
                 className="text-blue-600"
                 onClick={() => onView(u)}
               >
                 View
               </button>
+
+              {(u.accountStatus === "APPROVED" || u.accountStatus === "PENDING") && (
+                <button
+                  disabled={u.accountStatus === "PENDING"}
+                  className={`font-medium ${
+                    u.accountStatus === "PENDING"
+                      ? "text-gray-400 cursor-not-allowed"
+                      : "text-red-600"
+                  }`}
+                  onClick={() => {
+                    if (u.accountStatus === "APPROVED") {
+                      onRequestDeletion(u);
+                    }
+                  }}
+                >
+                  {u.accountStatus === "PENDING"
+                    ? "Deletion Requested"
+                    : "Request Deletion"}
+                </button>
+              )}
             </td>
           </tr>
         )))}

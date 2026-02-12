@@ -2,7 +2,8 @@ export type LoanStatus =
   | "APPROVED"
   | "REJECTED"
   | "PENDING"
-  | "NO_LOAN";
+  | "NO_LOAN"
+  | "ESCALATED";
 
 export type AccountStatus =
   | "PENDING"
@@ -11,6 +12,7 @@ export type AccountStatus =
   | "DELETED";
 
 export type KYCStatus = "PENDING" | "COMPLETED";
+
 
 export interface User {
   // core identity
@@ -21,7 +23,7 @@ export interface User {
   phone?: string;
   accountStatus?: AccountStatus;      // maps to approval_status
   kycStatus?: KYCStatus;              // COMPLETED is correct
-  deletionRequested?: boolean;
+  deletionRequestStatus?: "APPROVE" | "REJECT";
   createdAt?: string;
   isMinor?: boolean;
 

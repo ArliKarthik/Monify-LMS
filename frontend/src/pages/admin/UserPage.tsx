@@ -10,11 +10,13 @@ import type { LoanApplicationDTO } from "../../types/loan";
 import { AdminService } from "../../services/admin.service";
 
 const UserPage = () => {
+  const [deletionUser, setDeletionUser] = useState<User | null>(null);
+  const [deletionReason, setDeletionReason] = useState("");
+
   const [users, setUsers] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
-  useEffect(() => {
-    const fetchUsersWithLoans = async () => {
+  const fetchUsersWithLoans = async () => {
       try {
         // 1️⃣ Fetch users + loans
         const [usersRes, loansRes]: [any[], LoanApplicationDTO[]] =
@@ -22,7 +24,6 @@ const UserPage = () => {
             AdminService.listUsers(),
             AdminService.listLoans(),
           ]);
-
 
         // 2️⃣ Map loans by user_id
         const loanMap = new Map<string, LoanApplicationDTO>(
@@ -42,7 +43,6 @@ const UserPage = () => {
             phone: u.phone,
             accountStatus: u.approval_status,
             kycStatus: u.kyc_status,
-            deletionRequested: u.deletion_requested,
             createdAt: u.created_at,
 
             // 🔥 loan info
@@ -57,8 +57,33 @@ const UserPage = () => {
       }
     };
 
+  useEffect(() => {
     fetchUsersWithLoans();
   }, []);
+
+  const submitDeletionRequest = async () => {
+    if (!deletionUser) return;
+
+    if (deletionReason.trim().length < 10) {
+      alert("Reason must be at least 10 characters");
+      return;
+    }
+
+    try {
+      await AdminService.requestUserDeletion(deletionUser.userId, {
+        reason: deletionReason,
+      });
+
+      setDeletionUser(null);
+      setDeletionReason("");
+
+      await fetchUsersWithLoans();
+
+    } catch (error) {
+      console.error("Deletion request failed", error);
+    }
+  };
+
 
   return (
     <div className="w-full max-w-none">
@@ -82,7 +107,11 @@ const UserPage = () => {
 
 
       {/* Table */}
-      <UserTable users={users} onView={setSelectedUser} />
+      <UserTable
+        users={users}
+        onView={setSelectedUser}
+        onRequestDeletion={setDeletionUser}
+      />
 
       {/* Details */}
       {selectedUser && (
@@ -91,6 +120,42 @@ const UserPage = () => {
           isOpen
           onClose={() => setSelectedUser(null)}
         />
+      )}
+      {deletionUser && (
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+          <div className="bg-white w-[400px] rounded-lg p-6 shadow-xl">
+            <h3 className="text-lg font-semibold mb-3">
+              Request Account Deletion
+            </h3>
+
+            <textarea
+              value={deletionReason}
+              onChange={(e) => setDeletionReason(e.target.value)}
+              placeholder="Enter reason (minimum 10 characters)..."
+              rows={4}
+              className="w-full border rounded-md p-3 text-sm mb-4"
+            />
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => {
+                  setDeletionUser(null);
+                  setDeletionReason("");
+                }}
+                className="px-4 py-2 rounded border text-gray-600"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={submitDeletionRequest}
+                className="px-4 py-2 rounded bg-red-600 text-white"
+              >
+                Submit Request
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

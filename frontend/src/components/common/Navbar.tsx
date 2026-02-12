@@ -68,9 +68,9 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   // ====================================
  const navItems: Record<Role, { label: string; path: string }[]> = {
     ADMIN: [
-      { label: "Dashboard", path: "/admin/dashboard" },
-      { label: "Managers", path: "/admin/dashboard/managers" },
-      { label: "Users", path: "/admin/dashboard/users" },
+      { label: "Managers", path: "/admin/managers" },
+      { label: "Users", path: "/admin/users" },
+      { label: "Escalated Loans", path: "/admin/escalated-loans" },
     ],
     USER: [{ label: "Dashboard", path: "/user/dashboard" }],
     LOAN_MANAGER: [{ label: "Loans", path: "/loan-manager/dashboard" }],
