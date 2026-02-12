@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, Query, HTTPException
 from typing import Optional
 from datetime import datetime
+from bson import ObjectId
+from app.db.mongodb import db
 
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
@@ -33,12 +35,35 @@ async def get_audit_logs(
 
     # ADMIN → full access
     if auth.role == Role.ADMIN:
+
+    # If actor_id is passed as manager_id (like BM001)
+        if actor_id and not ObjectId.is_valid(actor_id):
+            # db = get_database()
+            # manager_collection = db["managers"]
+
+            manager = await db["managers"].find_one(
+                {"manager_id": actor_id}
+            )
+
+            if not manager:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Manager not found"
+                )
+
+            actor_id = str(manager["_id"])
+
         return await service.get_audit_logs(
-            skip, limit,
-            actor_role, action, entity_type,
-            start_date, end_date,
+            skip,
+            limit,
+            actor_role,
+            action,
+            entity_type,
+            start_date,
+            end_date,
             actor_id
         )
+
 
     # MANAGERS → see only their own logs
     if auth.role in [Role.BANK_MANAGER, Role.LOAN_MANAGER]:
