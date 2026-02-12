@@ -332,6 +332,43 @@ class LoanManagerService:
                 })
 
     # =====================================================
+    # AUTO REJECTED CONFIRMATION
+    # =====================================================
+    async def confirm_auto_rejected(self, loan_id: str, manager_id: str):
+        loan = await self.loan_app_repo.find_by_id(loan_id)
+        if not loan:
+            raise ValueError("Loan not found")
+
+        if loan["system_decision"] != SystemDecision.AUTO_REJECTED:
+            raise ValueError("Loan is not auto-rejected")
+
+        if loan.get("status") == LoanApplicationStatus.REJECTED:
+            raise ValueError("Loan already rejected")
+
+        if loan.get("status") == LoanApplicationStatus.FINALIZED:
+            raise ValueError("Loan already finalized and cannot be modified")
+
+        await self.loan_app_repo.collection.update_one(
+            {"_id": ObjectId(loan_id)},
+            {
+                "$set": {
+                    "status": LoanApplicationStatus.REJECTED,
+                    "confirmed_by": ObjectId(manager_id),
+                    "confirmed_at": datetime.utcnow()
+                }
+            }
+        )
+
+        await self.audit_repo.create({
+            "actor_id": manager_id,
+            "actor_role": "LOAN_MANAGER",
+            "action": "LOAN_AUTO_REJECTED_CONFIRMED",
+            "entity_type": "LOAN_APPLICATION",
+            "entity_id": loan_id,
+            "timestamp": datetime.utcnow()
+        })
+
+    # =====================================================
     # FINALIZE LOAN (ONLY ESCALATED LOANS)
     # =====================================================
     async def finalize_loan(self, loan_id: str, manager_id: str, interest_rate=None, tenure_months: int = 0):
@@ -372,6 +409,27 @@ class LoanManagerService:
                         }
                     }
                 )
+
+                # Delete old EMI repayments (unpaid only)
+                await db.loan_repayments.delete_many({
+                    "loan_id": ObjectId(active_id),
+                    "status": "PENDING"
+                })
+
+                # Create new EMI repayments with updated terms
+                due_date = datetime.utcnow()
+                for i in range(1, tenure_months + 1):
+                    due_date += timedelta(days=30)
+                    await db.loan_repayments.insert_one({
+                        "loan_id": ObjectId(active_id),
+                        "user_id": loan_app["user_id"],
+                        "emi_number": i,
+                        "emi_amount": emi_amt,
+                        "due_date": due_date,
+                        "status": "PENDING",
+                        "attempts": 0,
+                        "created_at": datetime.utcnow()
+                    })
 
                 # update loan application snapshot fields
                 await self.loan_app_repo.collection.update_one(

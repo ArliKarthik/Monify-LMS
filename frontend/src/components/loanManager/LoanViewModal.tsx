@@ -23,11 +23,43 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
   const isEscalated = (loan as any).escalated ?? false;
   const status = (loan as any).loan_status ?? loan.loan_status ?? null;
+  const systemDecision = loan.system_decision ?? null;
 
-  const canApprove = !isEscalated && status !== "APPROVED" && status !== "REJECTED";
-  const canReject = !isEscalated && status !== "REJECTED" && status !== "APPROVED";
-  const canEscalate = !isEscalated && status !== "APPROVED" && status !== "REJECTED";
-  const canFinalize = status === "APPROVED";
+  // Determine button states based on system_decision
+  let canApprove = false;
+  let canReject = false;
+  let canEscalate = false;
+  let canFinalize = false;
+  let actionMessage = "";
+
+  if (systemDecision === "AUTO_APPROVED") {
+    // Auto-approved: first confirm approval, then finalize
+    if (status === "PENDING") {
+      canApprove = true; // Show Confirm Auto Approval button
+    } else if (status === "APPROVED") {
+      canFinalize = true;
+    }
+  } else if (systemDecision === "AUTO_REJECTED") {
+    // Auto-rejected: no actions allowed
+    actionMessage = "This loan was auto-rejected and cannot be modified.";
+  } else if (systemDecision === "MANUAL_REVIEW") {
+    // Manual review: check based on status
+    if (isEscalated) {
+      // Escalated: only finalize allowed
+      canFinalize = status === "APPROVED";
+    } else if (status === "PENDING") {
+      // Pending: can approve, reject, or escalate
+      canApprove = true;
+      canReject = true;
+      canEscalate = true;
+    } else if (status === "APPROVED") {
+      // Approved: only finalize allowed
+      canFinalize = true;
+    } else if (status === "REJECTED") {
+      // Rejected: no actions allowed
+      actionMessage = "This loan has been rejected and cannot be modified.";
+    }
+  }
 
   const showAnyActions = context === "dashboard";
   const showFinalizeOnlyInEscalated = context === "escalated" && isEscalated;
@@ -36,8 +68,15 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
     setSubmitting(true);
     setActionError(null);
     try {
-      await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "APPROVE" });
-      toast.push({ type: 'success', message: 'Loan approved' });
+      if (systemDecision === "AUTO_APPROVED") {
+        // For AUTO_APPROVED, call confirmAutoDecision
+        await LoanManagerService.confirmAutoDecision(loan.loan_id, { system_decision: "AUTO_APPROVED" });
+        toast.push({ type: 'success', message: 'Loan auto-approved confirmed' });
+      } else {
+        // For MANUAL_REVIEW, call makeManualDecision
+        await LoanManagerService.makeManualDecision(loan.loan_id, { decision: "APPROVE" });
+        toast.push({ type: 'success', message: 'Loan approved' });
+      }
       onSaved && onSaved();
       onClose();
     } catch (err: any) {
@@ -89,7 +128,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
   };
 
   const doFinalize = async () => {
-    if (!finalInterest || !finalTenure) {
+    if (finalInterest === "" || finalTenure === "") {
       setActionError("Please enter interest rate and tenure");
       return;
     }
@@ -138,6 +177,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           <label className="block text-sm font-medium mb-1">Reason (for Reject / Escalate)</label>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} className="w-full border rounded p-2" rows={3} />
           {actionError && <div className="mt-2 text-sm text-red-600">{actionError}</div>}
+          {actionMessage && <div className="mt-2 text-sm text-red-600">{actionMessage}</div>}
         </div>
 
         <div className="mb-4 grid grid-cols-2 gap-4">
@@ -156,10 +196,20 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
           {showAnyActions && (
             <>
-              <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={doApprove} disabled={submitting || !canApprove}>Approve</button>
-              <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={doReject} disabled={submitting || !canReject}>Reject</button>
-              <button className="bg-yellow-500 text-white px-3 py-1 rounded" onClick={doEscalate} disabled={submitting || !canEscalate}>Escalate</button>
-              <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting || !canFinalize}>Finalize</button>
+              {canApprove && (
+                <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={doApprove} disabled={submitting}>
+                  {systemDecision === "AUTO_APPROVED" ? "Confirm Auto Approval" : "Approve"}
+                </button>
+              )}
+              {canReject && (
+                <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={doReject} disabled={submitting}>Reject</button>
+              )}
+              {canEscalate && (
+                <button className="bg-yellow-500 text-white px-3 py-1 rounded" onClick={doEscalate} disabled={submitting}>Escalate</button>
+              )}
+              {canFinalize && (
+                <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting}>Finalize</button>
+              )}
             </>
           )}
 
