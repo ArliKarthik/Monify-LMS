@@ -92,11 +92,7 @@ class LoanApplicationService:
         cibil = calculate_cibil(payload.dict())
         decision = await self.credit_rule_service.evaluate_cibil(cibil)
  
-        interest = (
-            8.5 if cibil >= 750 else
-            11.5 if cibil >= 650 else
-            14.0
-        )
+        interest = await self.credit_rule_service.get_interest_rate(cibil)
  
         emi = calculate_emi(
             payload.loan_amount,
