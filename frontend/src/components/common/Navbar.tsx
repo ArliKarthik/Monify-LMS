@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import logo from "../../assets/monify-logo.png";
 
 import Login from "../auth/Login";
@@ -15,20 +15,22 @@ interface Props {
 
 const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [internalRole, setInternalRole] = useState<Role | null>(null);
+
   const role = propRole ?? internalRole;
   const setRole = propSetRole ?? setInternalRole;
 
   const navigate = useNavigate();
+  const location = useLocation();
 
   // ====================================
-  // Sync role from JWT (on mount + changes)
+  // Sync role from token
   // ====================================
-  const syncRoleFromToken = () => {
+  useEffect(() => {
     const tokenRole = AuthService.getRole();
-
     if (
       tokenRole === "USER" ||
       tokenRole === "ADMIN" ||
@@ -39,17 +41,13 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
     } else {
       setRole(null);
     }
-  };
-
-  useEffect(() => {
-    syncRoleFromToken();
   }, []);
 
   // ====================================
-  // Scroll effect
+  // Scroll shadow effect
   // ====================================
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20);
+    const handleScroll = () => setScrolled(window.scrollY > 10);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -64,54 +62,60 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   };
 
   // ====================================
-  // Role-based nav items
+  // Role Navigation Items
   // ====================================
- const navItems: Record<Role, { label: string; path: string }[]> = {
+  const navItems: Record<Role, { label: string; path: string }[]> = {
     ADMIN: [
       { label: "Dashboard", path: "/admin/dashboard" },
       { label: "Managers", path: "/admin/dashboard/managers" },
       { label: "Users", path: "/admin/dashboard/users" },
     ],
     USER: [{ label: "Dashboard", path: "/user/dashboard" }],
-    LOAN_MANAGER: [{ label: "Loans", path: "/loan-manager/dashboard" }],
-    BANK_MANAGER: [{ label: "Users", path: "/bank-manager/dashboard" }],
+    LOAN_MANAGER: [
+      { label: "Dashboard", path: "/loan-manager/dashboard" },
+      { label: "Escalated", path: "/loan-manager/escalated" },
+      { label: "History", path: "/loan-manager/history" },
+    ],
+    BANK_MANAGER: [
+      { label: "Dashboard", path: "/bank-manager/dashboard" },
+    ],
   };
 
+  const isActive = (path: string) =>
+    location.pathname.startsWith(path);
 
   return (
     <>
       <nav
-        className={`fixed top-0 w-full z-50 transition ${
-          scrolled ? "bg-white shadow" : "bg-white/80"
+        className={`fixed top-0 w-full z-50 transition-all duration-300 ${
+          scrolled ? "bg-white shadow-md" : "bg-white/95"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-10 py-4 flex justify-between items-center">
+        <div className="w-full h-16 flex items-center justify-between px-6 lg:px-10">
+
+          {/* Logo */}
           <img
             src={logo}
             alt="Monify"
-            className="h-12 cursor-pointer"
+            className="h-10 cursor-pointer"
             onClick={() => navigate("/home")}
           />
 
-          <div className="flex items-center gap-4">
+          {/* Desktop Navigation */}
+          <div className="hidden md:flex items-center gap-8 text-sm font-medium">
+
             {!role && (
               <>
                 <button
-                  className="px-4 py-1 rounded hover:bg-green-200"
-                  onClick={() => {
-                    setIsRegisterModalOpen(false);
-                    setIsLoginModalOpen(true);
-                  }}
+                  onClick={() => setIsLoginModalOpen(true)}
+                  className="hover:text-green-600 transition"
                 >
                   Login
                 </button>
 
                 <button
-                  className="px-4 py-1 rounded hover:bg-green-200"
-                  onClick={() => {
-                    setIsLoginModalOpen(false);
-                    setIsRegisterModalOpen(true);
-                  }}
+                  onClick={() => setIsRegisterModalOpen(true)}
+                  className="bg-green-600 text-white px-4 py-1.5 rounded hover:bg-green-700 transition"
                 >
                   Register
                 </button>
@@ -119,37 +123,92 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
             )}
 
             {role &&
-              navItems[role].map((item) => (
+              navItems[role]?.map((item) => (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className="hover:text-green-600"
+                  className={`transition ${
+                    isActive(item.path)
+                      ? "text-green-600 font-semibold"
+                      : "hover:text-green-600"
+                  }`}
                 >
                   {item.label}
                 </Link>
               ))}
 
-            {role === "LOAN_MANAGER" && (
-              <>
-                <Link to="/loan-manager/escalated" className="hover:text-green-600">
-                  Escalated
-                </Link>
-                <Link to="/loan-manager/history" className="hover:text-green-600">
-                  Loan History
-                </Link>
-              </>
-            )}
-
             {role && (
               <button
                 onClick={handleLogout}
-                className="text-red-600 font-semibold"
+                className="text-red-600 hover:text-red-700 transition"
               >
                 Logout
               </button>
             )}
           </div>
+
+          {/* Mobile Hamburger */}
+          <button
+            className="md:hidden text-2xl"
+            onClick={() => setMobileOpen(!mobileOpen)}
+          >
+            ☰
+          </button>
         </div>
+
+        {/* Mobile Menu */}
+        {mobileOpen && (
+          <div className="md:hidden bg-white border-t px-6 py-4 space-y-4">
+            {!role && (
+              <>
+                <button
+                  onClick={() => {
+                    setIsLoginModalOpen(true);
+                    setMobileOpen(false);
+                  }}
+                  className="block w-full text-left"
+                >
+                  Login
+                </button>
+
+                <button
+                  onClick={() => {
+                    setIsRegisterModalOpen(true);
+                    setMobileOpen(false);
+                  }}
+                  className="block w-full text-left"
+                >
+                  Register
+                </button>
+              </>
+            )}
+
+            {role &&
+              navItems[role]?.map((item) => (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileOpen(false)}
+                  className={`block ${
+                    isActive(item.path)
+                      ? "text-green-600 font-semibold"
+                      : ""
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ))}
+
+            {role && (
+              <button
+                onClick={handleLogout}
+                className="block w-full text-left text-red-600"
+              >
+                Logout
+              </button>
+            )}
+          </div>
+        )}
       </nav>
 
       {/* Login Modal */}
