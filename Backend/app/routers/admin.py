@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
@@ -150,6 +150,26 @@ async def request_user_deletion(
     )
 
     return {"message": "User deletion request sent to bank manager"}
+
+# ========================
+# USER TRANSACTIONS
+# ========================
+@router.get("/users/{user_id}/transactions")
+async def get_user_transactions(
+    user_id: str,
+    limit: int = Query(50, ge=1, le=200),
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    try:
+        return await service.list_user_transactions(user_id, limit)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
 
 # ========================
 # LOAN OVERSIGHT (ESCALATED ONLY)
