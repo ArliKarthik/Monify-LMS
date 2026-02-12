@@ -1,7 +1,5 @@
-import { useState } from 'react';
+import { useNavigate } from "react-router-dom";
 import {FileText, Users, Clock, Calculator, CheckCircle, ArrowRight, FileSignature, Zap, Shield, Eye, DollarSign, TrendingUp} from 'lucide-react';
-import  Login from '../auth/Login';
-import Register from '../auth/Register';
 
 const steps = [
   "Register Account",
@@ -14,8 +12,7 @@ const steps = [
 ];
 
 const Hero = () => {
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <>
@@ -31,12 +28,12 @@ const Hero = () => {
               </p>
               <div className="flex flex-wrap gap-4">
                 <button 
-                onClick={() => setIsRegisterModalOpen(true)}
+                onClick={() => navigate("/register")}
                 className="px-8 py-4 bg-green-600 text-white rounded-lg hover:bg-green-700 font-semibold text-lg transition-colors shadow-lg shadow-blue-200">
                   Get Started
                 </button>
                 <button 
-                onClick={() => setIsLoginModalOpen(true)}
+                onClick={() => navigate("/login")}
                 className="px-8 py-4 bg-white text-green-600 border-2 border-green-600 rounded-lg hover:bg-green-50 font-semibold text-lg transition-colors">
                   Login Now
                 </button>
@@ -260,28 +257,6 @@ const Hero = () => {
               </div>
             </section>
 
-            <Login
-              isOpen={isLoginModalOpen}
-              onClose={() => setIsLoginModalOpen(false)}
-              onSwitchToRegister={() => {
-                setIsLoginModalOpen(false);
-                setIsRegisterModalOpen(true);
-              }}
-              setRole={() => {
-                  setIsLoginModalOpen(false);
-                }}
-
-            />
-
-            {/* Register Modal */}
-            <Register
-              isOpen={isRegisterModalOpen}
-              onClose={() => setIsRegisterModalOpen(false)}
-              onSwitchToLogin={() => {
-                setIsRegisterModalOpen(false);
-                setIsLoginModalOpen(true);
-              }}
-            />
       </>
   );
 };

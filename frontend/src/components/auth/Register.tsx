@@ -8,9 +8,7 @@ import { AuthService } from "../../services/auth.service";
 import { useToast } from "../../context/ToastContext";
 
 interface RegisterProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSwitchToLogin: () => void;
+  isOpen?: boolean;
 }
 
 // ============================================
@@ -18,13 +16,10 @@ interface RegisterProps {
 // ============================================
 
 const Register = ({
-  isOpen,
-  onClose,
-  onSwitchToLogin,
+  isOpen = true,
 }: RegisterProps) => {
   const navigate = useNavigate();
   const toast = useToast();
-  if (!isOpen) return null;
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -34,6 +29,8 @@ const Register = ({
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+
+  if (!isOpen) return null;
 
   // ====================================
   // Handle Submit
