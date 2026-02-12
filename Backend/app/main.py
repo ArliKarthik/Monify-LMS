@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.db.mongodb import db
 
 # =========================
 # AUTH ROUTERS
@@ -44,6 +45,17 @@ This API uses **JWT-based authentication** with **Role-Based Access Control (RBA
 """,
     version="1.0.0",
 )
+
+# ============================================
+# DB INDEXES
+# ============================================
+@app.on_event("startup")
+async def ensure_indexes():
+    await db.loan_applications.create_index(
+        "idempotency_key",
+        unique=True,
+        name="uniq_idempotency_key"
+    )
 
 # ============================================
 # CORS CONFIGURATION
