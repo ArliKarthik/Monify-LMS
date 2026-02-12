@@ -6,13 +6,26 @@ interface Props {
   loan: LoanApplicationDTO;
   onClose: () => void;
   onSaved?: () => void;
+  // context controls which actions are shown:
+  // 'dashboard' => full actions (default)
+  // 'history' => view-only (no action buttons)
+  // 'escalated' => only finalize (and only if admin accepted)
+  context?: "dashboard" | "history" | "escalated";
 }
 
-const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
+const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "dashboard" }) => {
   const [submitting, setSubmitting] = useState(false);
   const [reason, setReason] = useState("");
   const [finalInterest, setFinalInterest] = useState<number | "">(loan.interest_rate ?? "");
   const [finalTenure, setFinalTenure] = useState<number | "">(loan.tenure_months ?? "");
+
+  const isEscalated = (loan as any).escalated ?? false;
+  const status = (loan as any).loan_status ?? loan.loan_status ?? null;
+
+  const canApprove = !isEscalated && status !== "APPROVED" && status !== "REJECTED";
+  const canReject = !isEscalated && status !== "REJECTED" && status !== "APPROVED";
+  const canEscalate = !isEscalated && status !== "APPROVED" && status !== "REJECTED";
+  const canFinalize = isEscalated && status === "APPROVED";
 
   const doApprove = async () => {
     setSubmitting(true);
@@ -21,9 +34,9 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
       alert("Loan approved");
       onSaved && onSaved();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to approve");
+      alert(err?.response?.data?.detail ?? "Failed to approve");
     } finally {
       setSubmitting(false);
     }
@@ -37,9 +50,9 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
       alert("Loan rejected");
       onSaved && onSaved();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to reject");
+      alert(err?.response?.data?.detail ?? "Failed to reject");
     } finally {
       setSubmitting(false);
     }
@@ -56,9 +69,9 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
       alert("Loan escalated");
       onSaved && onSaved();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to escalate");
+      alert(err?.response?.data?.detail ?? "Failed to escalate");
     } finally {
       setSubmitting(false);
     }
@@ -75,13 +88,17 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
       alert("Loan finalized");
       onSaved && onSaved();
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to finalize");
+      alert(err?.response?.data?.detail ?? "Failed to finalize");
     } finally {
       setSubmitting(false);
     }
   };
+
+  // Determine which action buttons to render based on context
+  const showAnyActions = context === "dashboard";
+  const showFinalizeOnlyInEscalated = context === "escalated";
 
   return (
     <div className="fixed inset-0 flex items-center justify-center z-50">
@@ -102,7 +119,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
           <div><strong>Active Loan ID:</strong> {loan.active_loan_id ?? "-"}</div>
           <div><strong>Applied At:</strong> {loan.applied_at ?? loan.created_at ?? "-"}</div>
           <div><strong>Decision Reason:</strong> {loan.decision_reason ?? "-"}</div>
-          <div><strong>Escalated At:</strong> {loan.escalated_at ?? "-"}</div>
+          <div><strong>Escalated At:</strong> {(loan as any).escalated_at ?? "-"}</div>
           <div><strong>Finalized At:</strong> {loan.finalized_at ?? "-"}</div>
           <div><strong>Disbursed:</strong> {loan.disbursed ? `Yes (${loan.disbursed_at ?? "-"})` : "No"}</div>
         </div>
@@ -125,10 +142,20 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved }) => {
 
         <div className="flex justify-end space-x-2">
           <button className="px-3 py-1" onClick={onClose}>Close</button>
-          <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={doApprove} disabled={submitting}>Approve</button>
-          <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={doReject} disabled={submitting}>Reject</button>
-          <button className="bg-yellow-500 text-white px-3 py-1 rounded" onClick={doEscalate} disabled={submitting}>Escalate</button>
-          <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting}>Finalize</button>
+
+          {showAnyActions && (
+            <>
+              <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={doApprove} disabled={submitting || !canApprove}>Approve</button>
+              <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={doReject} disabled={submitting || !canReject}>Reject</button>
+              <button className="bg-yellow-500 text-white px-3 py-1 rounded" onClick={doEscalate} disabled={submitting || !canEscalate}>Escalate</button>
+              <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting || !canFinalize}>Finalize</button>
+            </>
+          )}
+
+          {showFinalizeOnlyInEscalated && (
+            <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting || !canFinalize}>Finalize</button>
+          )}
+
         </div>
       </div>
     </div>

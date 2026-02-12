@@ -36,6 +36,7 @@ const EscalatedLoans = () => {
           loan={selectedLoan}
           onClose={() => { setSelectedLoan(null); setShowView(false); }}
           onSaved={() => fetchLoans()}
+          context="escalated"
         />
       )}
     </div>
