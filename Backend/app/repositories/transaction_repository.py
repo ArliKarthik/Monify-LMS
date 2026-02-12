@@ -45,12 +45,14 @@ class TransactionRepository:
     async def list_by_user(
         self,
         user_id: str,
+        skip: int = 0,
         limit: int = 50
     ):
         cursor = (
             self.collection
             .find({"user_id": ObjectId(user_id)})
             .sort("created_at", -1)
+            .skip(skip)
             .limit(limit)
         )
 
@@ -59,6 +61,12 @@ class TransactionRepository:
             transactions.append(tx)
 
         return transactions
+
+    async def count_by_user(self, user_id: str):
+        return await self.collection.count_documents(
+            {"user_id": ObjectId(user_id)}
+        )
+
 
     async def list_by_loan(
         self,

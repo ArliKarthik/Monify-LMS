@@ -23,13 +23,19 @@ export const AuditService = {
     const response = await apiClient.get("/audit");
     return response.data;
   },
-    async getManagerLogs(managerId: string): Promise<AuditLogsResponse> {
+   async getManagerLogs(
+        managerId: string,
+        skip: number,
+        limit: number
+        ): Promise<AuditLogsResponse> {
         const response = await apiClient.get("/audit", {
-        params: {
-            actor_id: managerId,   // 🔥 backend converts this to Mongo _id
-        },
+            params: {
+            actor_id: managerId,
+            skip,
+            limit,
+            },
         });
 
         return response.data;
-    },
+        },
 };

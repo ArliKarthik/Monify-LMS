@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { User } from "../../../types/user";
+import { AdminUserService } from "../../../services/adminUser.service";
+import type { Transaction } from "../../../services/adminUser.service";
+import Pagination from "../../common/Pagination";
 
 interface Props {
   user: User;
@@ -7,13 +10,58 @@ interface Props {
   onClose: () => void;
 }
 
+interface LoanTabProps {
+  user: User;
+  transactions: Transaction[];
+  loading: boolean;
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+}
 
 // helper to shorten long IDs
 const shortId = (id?: string) =>
   id ? `${id.slice(0, 6)}...${id.slice(-4)}` : "—";
 
 const UserDetailsModal = ({ user, onClose }: Props) => {
+  const [total, setTotal] = useState(0);
+  const [skip, setSkip] = useState(0);
+  const limit = 5;
+
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(false);
+
   const [tab, setTab] = useState<"personal" | "loan">("personal");
+  useEffect(() => {
+    if (tab !== "loan") return;
+
+    const fetchTransactions = async () => {
+      try {
+        setLoading(true);
+
+        const data = await AdminUserService.getUserTransactions(user.userId, skip, limit);
+        setTransactions(data.transactions);
+        setTotal(data.total)
+      } catch (error) {
+        console.error("Transaction fetch error:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTransactions();
+  }, [tab, user, skip]);
+
+  const currentPage = Math.floor(skip / limit) + 1;
+  const totalPages = Math.ceil(total / limit);
+
+  const handlePageChange = (page: number) => {
+    setSkip((page - 1) * limit);
+  };
+
+  useEffect(() => {
+    setSkip(0);
+  }, [user]);
 
   return (
     <div className="fixed inset-0 bg-black/30 flex justify-end z-50">
@@ -42,7 +90,16 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
         </div>
 
         {tab === "personal" && <PersonalTab user={user} />}
-        {tab === "loan" && <LoanTab user={user} />}
+        {tab === "loan" && (
+          <LoanTab
+            user={user}
+            transactions={transactions}
+            loading={loading}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+          />
+        )}
 
       </div>
     </div>
@@ -84,7 +141,14 @@ const PersonalTab = ({ user }: { user: User }) => (
   </div>
 );
 
-const LoanTab = ({ user }: { user: User }) => {
+const LoanTab = ({
+    user,
+    transactions,
+    loading,
+    currentPage,
+    totalPages,
+    onPageChange
+  }: LoanTabProps) => {
   const loanAmount = user.loanAmount ?? 0;
   const loanStatus = user.loanStatus ?? "NO_LOAN";
 
@@ -102,9 +166,61 @@ const LoanTab = ({ user }: { user: User }) => {
         <p className="font-semibold">{loanStatus}</p>
       </div>
 
-      <p className="text-xs text-gray-500">
-        Detailed loan & transaction data is not available yet.
-      </p>
+      <h3 className="text-lg font-semibold mb-3">
+        Transaction History
+      </h3>
+
+      {loading ? (
+        <p className="text-sm text-gray-500">Loading transactions...</p>
+      ) : transactions.length === 0 ? (
+        <p className="text-sm text-gray-500">
+          No transactions found.
+        </p>
+      ) : (
+        <table className="w-full border text-sm">
+          <thead className="bg-gray-100">
+            <tr>
+              <th className="p-2 border">Date</th>
+              <th className="p-2 border">Type</th>
+              <th className="p-2 border">Amount</th>
+              <th className="p-2 border">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.map((txn) => (
+              <tr key={txn._id}>
+                <td className="p-2 border">
+                  {new Date(txn.created_at).toLocaleString()}
+                </td>
+
+                <td
+                  className={`p-2 border font-semibold ${
+                    txn.type === "CREDIT"
+                      ? "text-green-600"
+                      : "text-red-600"
+                  }`}
+                >
+                  {txn.type}
+                </td>
+
+                <td className="p-2 border">
+                  ₹{txn.amount}
+                </td>
+
+                <td className="p-2 border">
+                  {txn.description || "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table> 
+      )}
+      <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={onPageChange}
+          />
+
     </div>
   );
 };
