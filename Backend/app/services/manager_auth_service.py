@@ -11,6 +11,9 @@ class ManagerAuthService:
         manager = await self.repo.find_by_manager_id(manager_id)
         if not manager:
             raise ValueError("Invalid credentials")
+        # Prevent login if manager soft-deleted
+        if manager.get("is_deleted", False):
+            raise ValueError("Manager account is deleted")
 
         if manager["status"] != "ACTIVE":
             raise ValueError("Manager is disabled")

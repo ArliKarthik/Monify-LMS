@@ -116,7 +116,7 @@ async def delete_manager(
             detail="Admin access required"
         )
 
-    await service.delete_manager(manager_id)
+    await service.delete_manager(manager_id, admin_id=auth.user_id)
     return {"message": "Manager deleted successfully"}
 
 # ========================
