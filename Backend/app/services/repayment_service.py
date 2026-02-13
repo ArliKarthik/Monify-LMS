@@ -3,12 +3,14 @@ from app.repositories.transaction_repository import TransactionRepository
 from app.repositories.repayment_repository import RepaymentRepository
 from app.repositories.loan_application_repository import LoanApplicationRepository
 from app.repositories.loan_repository import LoanRepository
+from app.repositories.user_repository import UserRepository
 from app.db.mongodb import db
 from bson import ObjectId
 from app.utils.mongo_serializer import serialize_mongo
 from typing import Optional
 from datetime import datetime
 from app.enums.loan import LoanApplicationStatus
+from app.auth.password import verify_password
 
 
 def _to_float(value) -> float:
@@ -25,6 +27,21 @@ class RepaymentService:
         self.repayment_repo = RepaymentRepository()
         self.loan_app_repo = LoanApplicationRepository()
         self.loan_repo = LoanRepository()
+        self.user_repo = UserRepository()
+
+    async def _verify_digipin(self, user_id: str, digi_pin: str):
+        if not digi_pin or not (4 <= len(digi_pin) <= 6) or not digi_pin.isdigit():
+            raise ValueError("Enter a valid 4-6 digit DigiPIN")
+
+        user = await self.user_repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        if not user.get("digi_pin_hash"):
+            raise ValueError("Digi PIN not set")
+
+        if not verify_password(digi_pin, user["digi_pin_hash"]):
+            raise ValueError("Invalid Digi PIN")
 
     async def _mark_closed_if_no_pending(
         self,
@@ -88,6 +105,7 @@ class RepaymentService:
         self,
         *,
         user_id: str,
+        digi_pin: str,
         amount: float,
         reference: str,
         loan_id: str,
@@ -95,6 +113,8 @@ class RepaymentService:
     ):
         if amount <= 0:
             raise ValueError("Amount must be positive")
+
+        await self._verify_digipin(user_id, digi_pin)
 
         account = await self.account_repo.get_by_user_id(user_id)
         if not account:
@@ -135,13 +155,15 @@ class RepaymentService:
         emis = await self.repayment_repo.list_paid_by_user(user_id)
         return serialize_mongo(emis)
 
-    async def pay_emi(self, emi_id: str, user_id: str):
+    async def pay_emi(self, emi_id: str, user_id: str, digi_pin: str):
         emi = await self.repayment_repo.get_by_id(emi_id)
         if not emi:
             raise ValueError("EMI not found")
 
         if emi["status"] == "PAID":
             raise ValueError("EMI already paid")
+
+        await self._verify_digipin(user_id, digi_pin)
 
         account = await self.account_repo.get_by_user_id(user_id)
         if not account:
@@ -219,7 +241,7 @@ class RepaymentService:
             "emis": serialized
         }
 
-    async def pay_next_emi(self, user_id: str, loan_application_id: str):
+    async def pay_next_emi(self, user_id: str, loan_application_id: str, digi_pin: str):
         _, loan = await self._get_user_loan_context(user_id, loan_application_id)
         active_loan_id = str(loan["_id"])
 
@@ -228,9 +250,9 @@ class RepaymentService:
             raise ValueError("No pending EMI found")
 
         next_emi = pending[0]
-        return await self.pay_emi(str(next_emi["_id"]), user_id)
+        return await self.pay_emi(str(next_emi["_id"]), user_id, digi_pin)
 
-    async def pay_full_amount(self, user_id: str, loan_application_id: str):
+    async def pay_full_amount(self, user_id: str, loan_application_id: str, digi_pin: str):
         loan_app, loan = await self._get_user_loan_context(user_id, loan_application_id)
         active_loan_id = str(loan["_id"])
 
@@ -241,6 +263,7 @@ class RepaymentService:
         total_due = round(sum(float(emi.get("emi_amount") or 0) for emi in pending), 2)
         remaining_balance = await self._debit_user_account(
             user_id=user_id,
+            digi_pin=digi_pin,
             amount=total_due,
             reference="FULL_LOAN_REPAYMENT",
             loan_id=active_loan_id
@@ -258,7 +281,7 @@ class RepaymentService:
             "remaining_balance": remaining_balance
         }
 
-    async def pay_interest_only(self, user_id: str, loan_application_id: str):
+    async def pay_interest_only(self, user_id: str, loan_application_id: str, digi_pin: str):
         loan_app, loan = await self._get_user_loan_context(user_id, loan_application_id)
         active_loan_id = str(loan["_id"])
 
@@ -278,6 +301,7 @@ class RepaymentService:
         next_emi_number = int(pending[0].get("emi_number", 0))
         remaining_balance = await self._debit_user_account(
             user_id=user_id,
+            digi_pin=digi_pin,
             amount=interest_due,
             reference="INTEREST_ONLY_PAYMENT",
             loan_id=active_loan_id,

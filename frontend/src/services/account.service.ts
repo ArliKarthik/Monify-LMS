@@ -14,8 +14,13 @@ export const AccountService = {
 
   async getTransactions(limit = 50) {
     const res = await apiClient.get('/accounts/transactions', { params: { limit } });
+    const raw = Array.isArray(res.data)
+      ? res.data
+      : Array.isArray((res.data as any)?.transactions)
+      ? (res.data as any).transactions
+      : [];
     // map backend tx shape to frontend Transaction[]
-    const txs = (res.data || []).map((t: any) => ({
+    const txs = raw.map((t: any) => ({
       id: t._id || t.id,
       userId: t.user_id || t.userId,
       date: t.created_at,
