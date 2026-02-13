@@ -176,5 +176,5 @@ class AccountService:
         return {"message": "Amount debited", "balance": updated["balance"]}
 
     async def list_transactions(self, user_id: str, limit: int = 50):
-        transactions = await self.tx_repo.list_by_user(user_id, limit)
+        transactions = await self.tx_repo.list_by_user(user_id, skip=0, limit=limit)
         return serialize_mongo(transactions)
