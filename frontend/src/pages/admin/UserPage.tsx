@@ -94,6 +94,25 @@ const UserPage = () => {
     }
   };
 
+  // ✅ Only approved loans + non-deleted accounts
+  const approvedActiveLoans = users.filter(
+    (u) =>
+      u.loanStatus === "APPROVED" &&
+      u.accountStatus !== "DELETED"
+  );
+
+  // ✅ Total loan amount (filtered)
+  const totalLoanAmount = approvedActiveLoans.reduce(
+    (sum, u) => sum + (u.loanAmount ?? 0),
+    0
+  );
+
+  // ✅ Active users (approved account)
+  const activeUsers = users.filter(
+    (u) => u.accountStatus === "APPROVED"
+  );
+
+
   // ==============================
   // UI
   // ==============================
@@ -103,16 +122,9 @@ const UserPage = () => {
 
       <UserStatsCards
         total={users.length}
-        active={users.filter(
-          (u) =>
-            u.accountStatus === "APPROVED" &&
-            u.loanStatus === "APPROVED"
-        ).length}
-        approved={users.filter((u) => u.loanStatus === "APPROVED").length}
-        totalLoan={users.reduce(
-          (sum, u) => sum + (u.loanAmount ?? 0),
-          0
-        )}
+        active={activeUsers.length}
+        approved={approvedActiveLoans.length}
+        totalLoan={totalLoanAmount}
       />
 
       <UserTable

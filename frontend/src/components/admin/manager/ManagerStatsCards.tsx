@@ -1,20 +1,20 @@
-import { Users, CheckCircle, XCircle, Clock,} from "lucide-react";
+import { Users, CheckCircle, XCircle} from "lucide-react";
 
 interface Props {
   total: number;
   active: number;
   disabled: number;
-  pending: number;
+  // pending: number;
 }
 
 const ManagerStatsCards = ({
   total,
   active,
   disabled,
-  pending,
+  // pending,
 }: Props) => {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
       {/* Total Managers */}
       <StatCard
         title="Total Managers"
@@ -40,12 +40,12 @@ const ManagerStatsCards = ({
       />
 
       {/* Pending Requests */}
-      <StatCard
+      {/* <StatCard
         title="Pending Loan Requests"
         value={pending}
         icon={<Clock className="text-blue-600" />}
         bg="bg-blue-100"
-      />
+      /> */}
     </div>
   );
 };
