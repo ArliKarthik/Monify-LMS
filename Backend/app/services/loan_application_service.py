@@ -186,29 +186,54 @@ class LoanApplicationService:
     # GET ALL LOANS OF A USER  ✅ REQUIRED
     # -------------------------------------------------
     async def get_user_loans(self, user_id: str):
+        from app.db.mongodb import db
+        from bson import Decimal128
+        
         cursor = self.repo.collection.find(
             {"user_id": ObjectId(user_id)}
         ).sort("applied_at", -1)
  
         loans = []
         async for loan in cursor:
+            # Get updated tenure and interest from active loan if it exists
+            tenure_months = loan.get("tenure_months")
+            interest_rate = loan.get("interest_rate")
+            emi_preview = loan.get("emi_preview")
+            
+            if loan.get("active_loan_id"):
+                active_loan_data = await db.loans.find_one(
+                    {"_id": ObjectId(loan.get("active_loan_id"))}
+                )
+                if active_loan_data:
+                    # Update with values from active loan if they exist
+                    tenure_months = active_loan_data.get("tenure_months", tenure_months)
+                    interest_rate = active_loan_data.get("interest_rate", interest_rate)
+                    emi_preview = active_loan_data.get("emi_amount", emi_preview)
+            
+            # Convert values to appropriate types
+            if isinstance(interest_rate, Decimal128):
+                interest_rate = float(interest_rate.to_decimal())
+            elif interest_rate is not None:
+                interest_rate = float(interest_rate)
+            else:
+                interest_rate = None
+                
+            if isinstance(emi_preview, Decimal128):
+                emi_preview = float(emi_preview.to_decimal())
+            elif emi_preview is not None:
+                emi_preview = float(emi_preview)
+            else:
+                emi_preview = None
+            
             loans.append({
                 "loan_id": str(loan["_id"]),
                 "loan_type": loan.get("loan_type"),
                 "loan_amount": float(loan["loan_amount"].to_decimal()),
-                "tenure_months": loan.get("tenure_months"),
+                "tenure_months": tenure_months,
                 "status": loan.get("status"),
                 "system_decision": loan.get("system_decision"),
-                "interest_rate": (
-                    float(loan["interest_rate"].to_decimal())
-                    if loan.get("interest_rate") is not None
-                    else None
-                ),
-                "emi_preview": (
-                    float(loan["emi_preview"].to_decimal())
-                    if loan.get("emi_preview") is not None
-                    else None
-                ),
+                "interest_rate": interest_rate,
+                "emi_preview": emi_preview,
                 "active_loan_id": (
                     str(loan["active_loan_id"])
                     if loan.get("active_loan_id") else None
