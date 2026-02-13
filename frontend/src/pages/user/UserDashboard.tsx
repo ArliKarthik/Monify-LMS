@@ -8,6 +8,7 @@ import { AccountService } from "../../services/account.service";
 import { RepaymentService } from "../../services/repayment.service";
 import type { RepaymentSummary } from "../../services/repayment.service";
 import { useToast } from "../../context/ToastContext";
+import PinPromptModal from "../../components/user/PinPromptModal";
 
 type LoanRow = {
   loan_id: string;
@@ -48,6 +49,10 @@ const UserDashboard = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [showRepayments, setShowRepayments] = useState(false);
   const [repaymentLoading, setRepaymentLoading] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinModalTitle, setPinModalTitle] = useState("Verify DigiPIN");
+  const [pinModalLabel, setPinModalLabel] = useState("Confirm");
+  const [pendingRepaymentAction, setPendingRepaymentAction] = useState<null | "EMI" | "INTEREST" | "FULL">(null);
   const [repayment, setRepayment] = useState<null | {
     loanApplicationId: string;
     activeLoanId: string;
@@ -356,8 +361,11 @@ const UserDashboard = () => {
             type="text"
             value={amount}
             onChange={(e) => {
-              const value = e.target.value.replace(/[^\d]/g, "");
-              setAmount(value);
+              const value = e.target.value;
+              // allow decimals up to 2 places
+              if (/^\d*\.?\d{0,2}$/.test(value)) {
+                setAmount(value);
+              }
             }}
             autoComplete="off"
             name="deposit_amount"
@@ -579,21 +587,10 @@ const UserDashboard = () => {
                   <button
                     onClick={async () => {
                       if (!repayment.loanApplicationId) return;
-                      try {
-                        setProcessing(true);
-                        await RepaymentService.payEmi(repayment.loanApplicationId);
-                        toast.push({ type: "success", message: "EMI payment successful" });
-                        await refreshTransactions();
-                        await refreshLoans();
-                        await refreshRepayments(repayment.loanApplicationId);
-                        setBalanceVisible(true);
-                        const secure = await AccountService.getBalance();
-                        setBalance(Number(secure?.balance ?? balance));
-                      } catch (e: unknown) {
-                        toast.push({ type: "error", message: getErrorMessage(e, "Failed to pay EMI") });
-                      } finally {
-                        setProcessing(false);
-                      }
+                      setPendingRepaymentAction("EMI");
+                      setPinModalTitle("Pay EMI");
+                      setPinModalLabel("Pay EMI");
+                      setPinModalOpen(true);
                     }}
                     className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
                     disabled={processing || repayment.pendingEmis <= 0}
@@ -604,21 +601,10 @@ const UserDashboard = () => {
                   <button
                     onClick={async () => {
                       if (!repayment.loanApplicationId) return;
-                      try {
-                        setProcessing(true);
-                        await RepaymentService.payInterestOnly(repayment.loanApplicationId);
-                        toast.push({ type: "success", message: "Interest-only payment successful" });
-                        await refreshTransactions();
-                        await refreshLoans();
-                        await refreshRepayments(repayment.loanApplicationId);
-                        setBalanceVisible(true);
-                        const b = await AccountService.getBalance();
-                        setBalance(Number(b?.balance ?? balance));
-                      } catch (e: unknown) {
-                        toast.push({ type: "error", message: getErrorMessage(e, "Failed to pay interest") });
-                      } finally {
-                        setProcessing(false);
-                      }
+                      setPendingRepaymentAction("INTEREST");
+                      setPinModalTitle("Pay Interest Only");
+                      setPinModalLabel("Pay Interest");
+                      setPinModalOpen(true);
                     }}
                     className="px-4 py-2 border rounded disabled:opacity-50"
                     disabled={processing || repayment.pendingEmis <= 0}
@@ -629,22 +615,10 @@ const UserDashboard = () => {
                   <button
                     onClick={async () => {
                       if (!repayment.loanApplicationId) return;
-                      if (!confirm("Are you sure you want to repay the full outstanding amount?")) return;
-                      try {
-                        setProcessing(true);
-                        await RepaymentService.payFull(repayment.loanApplicationId);
-                        toast.push({ type: "success", message: "Full repayment successful. Loan closed." });
-                        await refreshTransactions();
-                        await refreshLoans();
-                        await refreshRepayments(repayment.loanApplicationId);
-                        setBalanceVisible(true);
-                        const b = await AccountService.getBalance();
-                        setBalance(Number(b?.balance ?? balance));
-                      } catch (e: unknown) {
-                        toast.push({ type: "error", message: getErrorMessage(e, "Failed to repay fully") });
-                      } finally {
-                        setProcessing(false);
-                      }
+                      setPendingRepaymentAction("FULL");
+                      setPinModalTitle("Pay Full Amount");
+                      setPinModalLabel("Pay Full");
+                      setPinModalOpen(true);
                     }}
                     className="px-4 py-2 border border-red-300 text-red-700 rounded disabled:opacity-50"
                     disabled={processing || repayment.pendingEmis <= 0}
@@ -725,6 +699,46 @@ const UserDashboard = () => {
           </div>
         )}
       </div>
+
+      <PinPromptModal
+        isOpen={pinModalOpen}
+        title={pinModalTitle}
+        confirmLabel={pinModalLabel}
+        loading={processing}
+        onClose={() => {
+          setPinModalOpen(false);
+          setPendingRepaymentAction(null);
+        }}
+        onConfirm={async (pin) => {
+          if (!repayment?.loanApplicationId || !pendingRepaymentAction) return;
+          try {
+            setProcessing(true);
+            if (pendingRepaymentAction === "EMI") {
+              await RepaymentService.payEmi(repayment.loanApplicationId, pin);
+              toast.push({ type: "success", message: "EMI payment successful" });
+            } else if (pendingRepaymentAction === "INTEREST") {
+              await RepaymentService.payInterestOnly(repayment.loanApplicationId, pin);
+              toast.push({ type: "success", message: "Interest payment successful" });
+            } else {
+              await RepaymentService.payFull(repayment.loanApplicationId, pin);
+              toast.push({ type: "success", message: "Full repayment successful. Loan closed." });
+            }
+
+            await refreshTransactions();
+            await refreshLoans();
+            await refreshRepayments(repayment.loanApplicationId);
+            const b = await AccountService.getBalance();
+            setBalance(Number(b?.balance ?? balance));
+            setBalanceVisible(true);
+            setPinModalOpen(false);
+            setPendingRepaymentAction(null);
+          } catch (e: unknown) {
+            toast.push({ type: "error", message: getErrorMessage(e, "Repayment failed") });
+          } finally {
+            setProcessing(false);
+          }
+        }}
+      />
     </div>
   );
 };

@@ -28,18 +28,18 @@ export const RepaymentService = {
     return res.data;
   },
 
-  async payEmi(loanApplicationId: string) {
-    const res = await apiClient.post(`/repayments/loan/${loanApplicationId}/pay-emi`);
+  async payEmi(loanApplicationId: string, digi_pin: string) {
+    const res = await apiClient.post(`/repayments/loan/${loanApplicationId}/pay-emi`, { digi_pin });
     return res.data;
   },
 
-  async payFull(loanApplicationId: string) {
-    const res = await apiClient.post(`/repayments/loan/${loanApplicationId}/pay-full`);
+  async payFull(loanApplicationId: string, digi_pin: string) {
+    const res = await apiClient.post(`/repayments/loan/${loanApplicationId}/pay-full`, { digi_pin });
     return res.data;
   },
 
-  async payInterestOnly(loanApplicationId: string) {
-    const res = await apiClient.post(`/repayments/loan/${loanApplicationId}/pay-interest`);
+  async payInterestOnly(loanApplicationId: string, digi_pin: string) {
+    const res = await apiClient.post(`/repayments/loan/${loanApplicationId}/pay-interest`, { digi_pin });
     return res.data;
   }
 };
