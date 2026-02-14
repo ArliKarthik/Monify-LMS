@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthService } from "../../services/auth.service";
 import { useToast } from "../../context/ToastContext";
+import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/aadhaar";
 
 interface RegisterProps {
   isOpen?: boolean;
@@ -51,20 +52,22 @@ const Register = ({
       return;
     }
 
-    if (aadhaar.length !== 12) {
-      setError("Aadhaar number must be 12 digits");
+    if (!isValidAadhaarDigits(aadhaar)) {
+      setError("Aadhaar number must be in XXXX-XXXX-XXXX format");
       return;
     }
 
     setIsLoading(true);
 
     try {
+      const aadhaarRaw = aadhaarDigits(aadhaar);
       await AuthService.registerUser({
         name,
         phone,
-        aadhaar,
+        aadhaar: aadhaarRaw,
         password,
       });
+      localStorage.setItem("last_user_aadhaar", aadhaarRaw);
       toast.push({ type: 'success', message: 'Registration successful! Please login.' });
       navigate("/login");
     } catch (err: any) {
@@ -126,9 +129,11 @@ const Register = ({
             <input
               type="text"
               value={aadhaar}
-              onChange={(e) => setAadhaar(e.target.value)}
+              onChange={(e) => setAadhaar(formatAadhaar(e.target.value))}
               className="w-full px-3 py-2 border rounded"
-              maxLength={12}
+              inputMode="numeric"
+              maxLength={14}
+              placeholder="XXXX-XXXX-XXXX"
               required
             />
           </div>

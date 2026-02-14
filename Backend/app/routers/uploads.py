@@ -4,19 +4,48 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status, Request
+from bson import ObjectId
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status, Request
 from fastapi.responses import FileResponse
 
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
+from app.db.mongodb import db
 
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
+
+ALLOWED_IDENTITY_DOCS = ("AADHAAR", "PAN", "DRIVING_LICENCE")
+ALLOWED_IDENTITY_CONTENT_TYPES = (
+    "application/pdf",
+    "application/x-pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+)
 
 
 def _upload_root() -> Path:
     # Stored outside app package to avoid accidental packaging as code.
     return Path(__file__).resolve().parents[2] / "uploads"
+
+def _safe_ext(filename: str) -> str:
+    name = (filename or "").lower()
+    if name.endswith(".pdf"):
+        return ".pdf"
+    if name.endswith(".docx"):
+        return ".docx"
+    if name.endswith(".doc"):
+        return ".doc"
+    if name.endswith(".jpeg"):
+        return ".jpeg"
+    if name.endswith(".jpg"):
+        return ".jpg"
+    if name.endswith(".png"):
+        return ".png"
+    return ""
 
 
 @router.post("/income-slip", status_code=status.HTTP_201_CREATED)
@@ -57,6 +86,131 @@ async def upload_income_slip(
         "file_name": filename,
         "url": f"{base}{public_path}",
     }
+
+@router.post("/identity-document", status_code=status.HTTP_201_CREATED)
+async def upload_identity_document(
+    request: Request,
+    doc_type: str = Form(...),
+    file: UploadFile = File(...),
+    auth: AuthContext = Depends(get_current_user),
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    doc_type_norm = (doc_type or "").strip().upper()
+    if doc_type_norm not in ALLOWED_IDENTITY_DOCS:
+        raise HTTPException(status_code=400, detail="Invalid document type")
+
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing file")
+
+    if file.content_type not in ALLOWED_IDENTITY_CONTENT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid file type. Allowed: pdf, doc, docx, jpg, jpeg, png",
+        )
+
+    content = await file.read()
+    if len(content) == 0:
+        raise HTTPException(status_code=400, detail="Empty file")
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Max file size is 10MB")
+
+    ext = _safe_ext(file.filename)
+    if not ext:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported file extension. Allowed: pdf, doc, docx, jpg, jpeg, png",
+        )
+
+    root = _upload_root()
+    user_dir = root / "identity_docs" / str(auth.user_id) / doc_type_norm.lower()
+    user_dir.mkdir(parents=True, exist_ok=True)
+
+    stamp = datetime.utcnow().strftime("%Y%m%d%H%M%S")
+    stored_name = f"{stamp}_{uuid4().hex}{ext}"
+    path = user_dir / stored_name
+    path.write_bytes(content)
+
+    doc = {
+        "user_id": ObjectId(str(auth.user_id)),
+        "doc_type": doc_type_norm,
+        "original_name": file.filename,
+        "stored_name": stored_name,
+        "content_type": file.content_type,
+        "relative_path": str(Path("identity_docs") / str(auth.user_id) / doc_type_norm.lower() / stored_name),
+        "uploaded_at": datetime.utcnow(),
+    }
+    result = await db.user_documents.insert_one(doc)
+
+    base = str(request.base_url).rstrip("/")
+    return {
+        "document_id": str(result.inserted_id),
+        "doc_type": doc_type_norm,
+        "original_name": file.filename,
+        "uploaded_at": doc["uploaded_at"].isoformat(),
+        "url": f"{base}/uploads/identity-docs/{result.inserted_id}",
+    }
+
+
+@router.get("/identity-documents")
+async def list_identity_documents(
+    request: Request,
+    auth: AuthContext = Depends(get_current_user),
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    cursor = db.user_documents.find({"user_id": ObjectId(str(auth.user_id))}).sort("uploaded_at", -1)
+    items = []
+    async for d in cursor:
+        items.append({
+            "document_id": str(d["_id"]),
+            "doc_type": d.get("doc_type"),
+            "original_name": d.get("original_name"),
+            "content_type": d.get("content_type"),
+            "uploaded_at": d.get("uploaded_at").isoformat() if d.get("uploaded_at") else None,
+        })
+
+    base = str(request.base_url).rstrip("/")
+    return {
+        "documents": [
+            {**it, "url": f"{base}/uploads/identity-docs/{it['document_id']}"}
+            for it in items
+        ]
+    }
+
+
+@router.get("/identity-docs/{document_id}")
+async def get_identity_document(
+    document_id: str,
+    auth: AuthContext = Depends(get_current_user),
+):
+    # USER can view own docs; BANK_MANAGER / ADMIN can view any (for KYC review).
+    if auth.role not in (Role.USER, Role.BANK_MANAGER, Role.ADMIN):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if not ObjectId.is_valid(document_id):
+        raise HTTPException(status_code=404, detail="File not found")
+
+    doc = await db.user_documents.find_one({"_id": ObjectId(document_id)})
+    if not doc:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    if auth.role == Role.USER and str(doc["user_id"]) != str(auth.user_id):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    root = _upload_root()
+    rel = doc.get("relative_path") or ""
+    path = root / rel
+    if not path.exists() or not path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+
+    return FileResponse(
+        path=str(path),
+        media_type=doc.get("content_type") or "application/octet-stream",
+        filename=doc.get("original_name") or path.name,
+    )
 
 
 @router.get("/files/income-slips/{user_id}/{file_name}")

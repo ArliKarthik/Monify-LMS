@@ -43,6 +43,8 @@ const mapUser = (data: any): User => ({
     createdAt: data.created_at,
     deletionRequested: data.deletion_requested,
     cibilScore: data.cibil_score,
+    isMinor: data.is_minor,
+    has_digi_pin: data.has_digi_pin,
 
     aadhaar: data.kyc?.aadhaar,
     pan: data.kyc?.pan,
