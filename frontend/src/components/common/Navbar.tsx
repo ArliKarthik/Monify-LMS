@@ -74,7 +74,10 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
       { label: "Escalated", path: "/loan-manager/escalated" },
       { label: "History", path: "/loan-manager/history" },
     ],
-    BANK_MANAGER: [],
+    BANK_MANAGER: [
+      { label: "Dashboard", path: "/bank-manager/dashboard" },
+      { label: "Queries", path: "/bank-manager/queries" },
+    ],
   };
 
   const isActive = (path: string) =>

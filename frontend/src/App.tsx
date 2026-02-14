@@ -11,6 +11,8 @@ import LoanManagerDashboard from "./pages/loanManager/LoanManagerDashboard";
 import EscalatedLoans from "./pages/loanManager/EscalatedLoans";
 import LoanHistory from "./pages/loanManager/LoanHistory";
 import BankManagerDashboard from "./pages/bankManager/BankManagerDashboard";
+import BankManagerLayout from "./layouts/BankManagerLayout";
+import QueriesPage from "./pages/bankManager/QueriesPage";
 
 // ============================================
 // Pages
@@ -97,13 +99,16 @@ function App() {
 
 
         <Route
-          path="/bank-manager/dashboard"
+          path="/bank-manager"
           element={
             <ProtectedRoute allowedRoles={["BANK_MANAGER"]}>
-              <BankManagerDashboard />
+              <BankManagerLayout />
             </ProtectedRoute>
           }
-        />
+        >
+          <Route path="dashboard" element={<BankManagerDashboard />} />
+          <Route path="queries" element={<QueriesPage />} />
+        </Route>
 
 
         {/* LOAN MANAGER (enable later) */}

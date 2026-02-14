@@ -1,10 +1,48 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pencil, Save, X } from "lucide-react";
+import { Save, X } from "lucide-react";
 import { UserService } from "../../services/user.service";
 import type { User } from "../../types/user";
 import { useToast } from "../../context/ToastContext";
+import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/aadhaar";
+import ConfirmModal from "../../components/common/ConfirmModal";
+import { DocumentService } from "../../services/document.service";
+import type { IdentityDocType, IdentityDocument } from "../../services/document.service";
+import ContactBankManager from "../../components/user/ContactBankManager";
 
 const relations = ["Father", "Mother", "Spouse", "Brother", "Sister", "Other"];
+
+const indianStates = [
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chhattisgarh",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+] as const;
+
+const stateNameByLower = new Map(indianStates.map((s) => [s.toLowerCase(), s]));
 
 type ProfileForm = {
   aadhaar: string;
@@ -27,13 +65,6 @@ type ProfileForm = {
     relation: string;
     contact_no: string;
   };
-};
-
-type EditState = {
-  personal: boolean;
-  address: boolean;
-  nominee: boolean;
-  guarantor: boolean;
 };
 
 const emptyForm: ProfileForm = {
@@ -76,18 +107,20 @@ const UserProfile = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<ProfileForm>(emptyForm);
-  const [edit, setEdit] = useState<EditState>({
-    personal: false,
-    address: false,
-    nominee: false,
-    guarantor: false,
-  });
+  const [stateDropdownOpen, setStateDropdownOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [documents, setDocuments] = useState<IdentityDocument[]>([]);
+  const [docType, setDocType] = useState<IdentityDocType>("AADHAAR");
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [docUploading, setDocUploading] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
 
   const toast = useToast();
 
   const applyUserToForm = (u: User) => {
+    const last = localStorage.getItem("last_user_aadhaar") || "";
     setForm({
-      aadhaar: "",
+      aadhaar: last ? formatAadhaar(last) : "",
       pan: u.pan || "",
       dob: u.dob ? u.dob.split("T")[0] : "",
       gender: (u.gender || "") as ProfileForm["gender"],
@@ -117,6 +150,12 @@ const UserProfile = () => {
         const u = await UserService.getMyFullDetails();
         setUser(u);
         applyUserToForm(u);
+        try {
+          const docs = await DocumentService.listMyIdentityDocuments();
+          setDocuments(docs);
+        } catch {
+          setDocuments([]);
+        }
       } catch {
         setUser(null);
       } finally {
@@ -126,21 +165,23 @@ const UserProfile = () => {
     load();
   }, []);
 
-  const isAnyEditing = useMemo(
-    () => Object.values(edit).some(Boolean),
-    [edit]
-  );
-
-  const toggleEdit = (section: keyof EditState) => {
-    setEdit((prev) => ({ ...prev, [section]: !prev[section] }));
-  };
+  const isLocked = useMemo(() => user?.accountStatus === "APPROVED", [user]);
 
   const handleSave = async () => {
+    if (!user) {
+      toast.push({ type: "error", message: "Unable to save: user not loaded" });
+      return;
+    }
+    if (isLocked) {
+      toast.push({ type: "error", message: "Profile is locked after Bank Manager approval" });
+      return;
+    }
+
     const isFirstKycSubmission = user.kycStatus !== "COMPLETED";
 
     if (isFirstKycSubmission) {
-      if (!/^\d{12}$/.test(form.aadhaar)) {
-        toast.push({ type: "error", message: "Enter a valid 12-digit Aadhaar for KYC submission" });
+      if (!isValidAadhaarDigits(form.aadhaar)) {
+        toast.push({ type: "error", message: "Enter Aadhaar in XXXX-XXXX-XXXX format" });
         return;
       }
     }
@@ -161,6 +202,13 @@ const UserProfile = () => {
       toast.push({ type: "error", message: "Occupation is required" });
       return;
     }
+
+    const normalizedState =
+      stateNameByLower.get((form.address.state || "").trim().toLowerCase()) || "";
+    if (!normalizedState) {
+      toast.push({ type: "error", message: "Please select a valid state from the dropdown" });
+      return;
+    }
     if (!form.address.pincode.trim()) {
       toast.push({ type: "error", message: "Address pincode is required" });
       return;
@@ -168,19 +216,24 @@ const UserProfile = () => {
 
     try {
       setSaving(true);
+      const aadhaarRaw = isFirstKycSubmission ? aadhaarDigits(form.aadhaar) : "";
+      // Store canonical state name (proper casing) before sending.
+      const payloadForm = {
+        ...form,
+        aadhaar: aadhaarRaw,
+        address: {
+          ...form.address,
+          state: normalizedState,
+        },
+      };
       if (isFirstKycSubmission) {
-        await UserService.submitKYC(form);
+        await UserService.submitKYC(payloadForm);
+        localStorage.setItem("last_user_aadhaar", aadhaarRaw);
         toast.push({ type: "success", message: "KYC submitted successfully. Waiting for Bank Manager approval." });
       } else {
-        await UserService.updateProfile(form);
+        await UserService.updateProfile(payloadForm);
         toast.push({ type: "success", message: "Profile updated successfully" });
       }
-      setEdit({
-        personal: false,
-        address: false,
-        nominee: false,
-        guarantor: false,
-      });
       const updated = await UserService.getMyFullDetails();
       setUser(updated);
       applyUserToForm(updated);
@@ -199,12 +252,6 @@ const UserProfile = () => {
     if (user) {
       applyUserToForm(user);
     }
-    setEdit({
-      personal: false,
-      address: false,
-      nominee: false,
-      guarantor: false,
-    });
   };
 
   if (loading) {
@@ -219,12 +266,17 @@ const UserProfile = () => {
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
       {user.kycStatus !== "COMPLETED" && (
         <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-          DigiPIN is set. Please complete KYC now. After submission, Bank Manager will approve or reject your account.
+          Please complete KYC now. After submission, Bank Manager will approve or reject your account.
         </div>
       )}
       {user.kycStatus === "COMPLETED" && user.accountStatus === "PENDING" && (
         <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           KYC completed. Your account is waiting for Bank Manager approval.
+        </div>
+      )}
+      {user.kycStatus === "COMPLETED" && user.accountStatus === "APPROVED" && user.has_digi_pin === false && (
+        <div className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          Account approved. Please set DigiPIN from Dashboard to start transactions.
         </div>
       )}
       {user.accountStatus === "REJECTED" && (
@@ -279,17 +331,9 @@ const UserProfile = () => {
       <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-gray-900">Personal Details</h2>
-          <button
-            onClick={() => toggleEdit("personal")}
-            className="inline-flex items-center gap-2 text-sm text-green-700 hover:text-green-800"
-            type="button"
-          >
-            <Pencil size={16} />
-            {edit.personal ? "Done" : "Edit"}
-          </button>
         </div>
 
-        {edit.personal ? (
+        {!isLocked ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {user.kycStatus !== "COMPLETED" && (
               <div className="md:col-span-2">
@@ -297,10 +341,12 @@ const UserProfile = () => {
                 <input
                   value={form.aadhaar}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, aadhaar: e.target.value.replace(/[^\d]/g, "").slice(0, 12) }))
+                    setForm((prev) => ({ ...prev, aadhaar: formatAadhaar(e.target.value) }))
                   }
                   className="w-full border rounded-lg px-3 py-2"
-                  placeholder="Enter your Aadhaar number"
+                  placeholder="XXXX-XXXX-XXXX"
+                  inputMode="numeric"
+                  maxLength={14}
                 />
               </div>
             )}
@@ -373,17 +419,9 @@ const UserProfile = () => {
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Address</h3>
-            <button
-              onClick={() => toggleEdit("address")}
-              className="inline-flex items-center gap-2 text-sm text-green-700 hover:text-green-800"
-              type="button"
-            >
-              <Pencil size={16} />
-              {edit.address ? "Done" : "Edit"}
-            </button>
           </div>
 
-          {edit.address ? (
+          {!isLocked ? (
             <div className="space-y-3">
               <input
                 placeholder="Address line"
@@ -408,17 +446,56 @@ const UserProfile = () => {
                   }
                   className="w-full border rounded-lg px-3 py-2"
                 />
-                <input
-                  placeholder="State"
-                  value={form.address.state}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      address: { ...prev.address, state: e.target.value },
-                    }))
-                  }
-                  className="w-full border rounded-lg px-3 py-2"
-                />
+                <div className="relative">
+                  <input
+                    placeholder="State"
+                    value={form.address.state}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        address: { ...prev.address, state: e.target.value },
+                      }))
+                    }
+                    onFocus={() => setStateDropdownOpen(true)}
+                    onBlur={() => {
+                      // Allow click selection before closing.
+                      window.setTimeout(() => setStateDropdownOpen(false), 120);
+                    }}
+                    className="w-full border rounded-lg px-3 py-2"
+                    autoComplete="off"
+                  />
+                  {stateDropdownOpen && (
+                    <div className="absolute z-10 mt-1 w-full rounded-lg border border-gray-200 bg-white shadow-sm max-h-56 overflow-auto">
+                      {(() => {
+                        const value = form.address.state?.trim().toLowerCase() || "";
+                        const list =
+                          value === ""
+                            ? indianStates
+                            : indianStates.filter((s) =>
+                                s.toLowerCase().startsWith(value)
+                              );
+
+                        return list.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onMouseDown={() => {
+                              setForm((prev) => ({
+                                ...prev,
+                                address: { ...prev.address, state: s },
+                              }));
+                              setStateDropdownOpen(false);
+                            }}
+                            className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50"
+                          >
+                            {s}
+                          </button>
+                        ));
+                      })()}
+                    </div>
+                  )}
+
+                </div>
                 <input
                   placeholder="Pincode"
                   value={form.address.pincode}
@@ -448,17 +525,9 @@ const UserProfile = () => {
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Nominee</h3>
-              <button
-                onClick={() => toggleEdit("nominee")}
-                className="inline-flex items-center gap-2 text-sm text-green-700 hover:text-green-800"
-                type="button"
-              >
-                <Pencil size={16} />
-                {edit.nominee ? "Done" : "Edit"}
-              </button>
             </div>
 
-            {edit.nominee ? (
+            {!isLocked ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   placeholder="Nominee name"
@@ -500,17 +569,9 @@ const UserProfile = () => {
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold text-gray-900">Guarantor</h3>
-              <button
-                onClick={() => toggleEdit("guarantor")}
-                className="inline-flex items-center gap-2 text-sm text-green-700 hover:text-green-800"
-                type="button"
-              >
-                <Pencil size={16} />
-                {edit.guarantor ? "Done" : "Edit"}
-              </button>
             </div>
 
-            {edit.guarantor ? (
+            {!isLocked ? (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <input
                   placeholder="Guarantor name"
@@ -564,8 +625,112 @@ const UserProfile = () => {
         </div>
       </section>
 
+      <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
+        <h2 className="text-lg font-semibold text-gray-900 mb-4">Documents</h2>
+
+        {!isLocked && (
+          <div className="space-y-3 mb-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select
+                value={docType}
+                onChange={(e) => setDocType(e.target.value as IdentityDocType)}
+                className="w-full border rounded-lg px-3 py-2"
+              >
+                <option value="AADHAAR">Aadhaar (Identity)</option>
+                <option value="PAN">PAN (Identity)</option>
+                <option value="DRIVING_LICENCE">Driving Licence (Identity)</option>
+              </select>
+
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
+                onChange={(e) => {
+                  setDocError(null);
+                  setDocFile(e.target.files?.[0] || null);
+                }}
+                className="w-full border rounded-lg px-3 py-2"
+                disabled={docUploading}
+              />
+
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!docFile) {
+                    setDocError("Please choose a file to upload");
+                    return;
+                  }
+                  try {
+                    setDocUploading(true);
+                    setDocError(null);
+                    await DocumentService.uploadIdentityDocument(docType, docFile);
+                    const docs = await DocumentService.listMyIdentityDocuments();
+                    setDocuments(docs);
+                    setDocFile(null);
+                    toast.push({ type: "success", message: "Document uploaded" });
+                  } catch (e: any) {
+                    setDocError(e?.response?.data?.detail || "Upload failed");
+                  } finally {
+                    setDocUploading(false);
+                  }
+                }}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg disabled:opacity-50"
+                disabled={docUploading}
+              >
+                {docUploading ? "Uploading..." : "Upload"}
+              </button>
+            </div>
+            {docError && <div className="text-sm text-red-600">{docError}</div>}
+            <div className="text-xs text-gray-500">
+              Allowed: PDF, DOC, DOCX, JPG, JPEG, PNG (max 10MB)
+            </div>
+          </div>
+        )}
+
+        <div className="overflow-x-auto border rounded-lg">
+          {documents.length === 0 ? (
+            <div className="p-4 text-sm text-gray-500">No documents uploaded yet.</div>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-gray-100">
+                <tr>
+                  <th className="px-3 py-2 text-left">Type</th>
+                  <th className="px-3 py-2 text-left">File</th>
+                  <th className="px-3 py-2 text-left">Uploaded At</th>
+                  <th className="px-3 py-2 text-left">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {documents.map((d) => (
+                  <tr key={d.document_id} className="border-t">
+                    <td className="px-3 py-2">{d.doc_type}</td>
+                    <td className="px-3 py-2">{d.original_name}</td>
+                    <td className="px-3 py-2">
+                      {d.uploaded_at ? new Date(d.uploaded_at).toLocaleString("en-IN") : "-"}
+                    </td>
+                    <td className="px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const blob = await DocumentService.fetchDocumentBlob(d.document_id);
+                          const url = URL.createObjectURL(blob);
+                          window.open(url, "_blank", "noopener,noreferrer");
+                          window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                        }}
+                        className="px-3 py-1 border rounded"
+                      >
+                        View
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+
       <div className="flex flex-wrap items-center gap-3 justify-end">
-        {isAnyEditing && (
+        {!isLocked && (
           <button
             onClick={handleCancel}
             type="button"
@@ -576,8 +741,15 @@ const UserProfile = () => {
           </button>
         )}
         <button
-          onClick={handleSave}
-          disabled={saving || !isAnyEditing}
+          onClick={() => {
+            if (isLocked) return;
+            if (user.kycStatus !== "COMPLETED") {
+              setConfirmOpen(true);
+              return;
+            }
+            void handleSave();
+          }}
+          disabled={saving || isLocked}
           type="button"
           className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg disabled:opacity-50"
         >
@@ -585,6 +757,21 @@ const UserProfile = () => {
           {saving ? "Saving..." : user.kycStatus !== "COMPLETED" ? "Submit KYC" : "Save Changes"}
         </button>
       </div>
+
+      <ConfirmModal
+        isOpen={confirmOpen}
+        title="Confirm KYC Submission"
+        message="Please confirm that all details are correct. You can edit until Bank Manager approves your account. After approval, changes will be locked."
+        confirmLabel="Yes, Submit KYC"
+        loading={saving}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={async () => {
+          setConfirmOpen(false);
+          await handleSave();
+        }}
+      />
+
+      <ContactBankManager enabled={Boolean(user.approvedByManagerId)} />
     </div>
   );
 };

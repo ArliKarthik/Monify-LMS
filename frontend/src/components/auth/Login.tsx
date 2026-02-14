@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthService } from "../../services/auth.service";
+import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/aadhaar";
 
 // ============================================
 // Types
@@ -46,8 +47,15 @@ const Login = ({
 
     try {
       if (loginType === "user") {
+        if (!isValidAadhaarDigits(identifier)) {
+          setError("Aadhaar number must be in XXXX-XXXX-XXXX format");
+          setIsLoading(false);
+          return;
+        }
+        const raw = aadhaarDigits(identifier);
         // Aadhaar + Password (JSON body)
-        await AuthService.loginUser(identifier, password);
+        await AuthService.loginUser(raw, password);
+        localStorage.setItem("last_user_aadhaar", raw);
       }
 
       if (loginType === "admin") {
@@ -157,11 +165,14 @@ const Login = ({
             <input
               type="text"
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              onChange={(e) => {
+                if (loginType === "user") setIdentifier(formatAadhaar(e.target.value));
+                else setIdentifier(e.target.value);
+              }}
               className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
               placeholder={
                 loginType === "user"
-                  ? "Enter Aadhaar number"
+                  ? "XXXX-XXXX-XXXX"
                   : loginType === "admin"
                   ? "Enter admin username"
                   : "Enter manager ID"
