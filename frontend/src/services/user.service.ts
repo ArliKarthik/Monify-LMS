@@ -45,6 +45,7 @@ const mapUser = (data: any): User => ({
     cibilScore: data.cibil_score,
     isMinor: data.is_minor,
     has_digi_pin: data.has_digi_pin,
+    approvedByManagerId: data.approved_by_manager_id,
 
     aadhaar: data.kyc?.aadhaar,
     pan: data.kyc?.pan,
@@ -75,6 +76,7 @@ export const UserService = {
       createdAt: data.created_at,
       isMinor: data.is_minor,
       has_digi_pin: data.has_digi_pin,
+      approvedByManagerId: data.approved_by_manager_id,
     };
   },
 

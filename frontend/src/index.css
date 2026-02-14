@@ -23,3 +23,56 @@ body {
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
   background-color: #f9fafb; /* light neutral background */
 }
+
+/* Toast "Dynamic Island" */
+.toast-island {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  background: rgba(17, 24, 39, 0.92); /* default info */
+  color: #fff;
+  border-radius: 9999px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transform-origin: top center;
+  animation: toastIslandIn 180ms ease-out;
+}
+
+.toast-island.success {
+  background: rgba(22, 163, 74, 0.94); /* green-600 */
+}
+
+.toast-island.error {
+  background: rgba(220, 38, 38, 0.94); /* red-600 */
+}
+
+.toast-island.info {
+  background: rgba(17, 24, 39, 0.92);
+}
+
+.toast-text {
+  font-size: 0.875rem;
+  line-height: 1.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toast-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 9999px;
+  background: #60a5fa;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+}
+.toast-dot.success { background: #dcfce7; } /* light dot on green */
+.toast-dot.error { background: #fee2e2; }   /* light dot on red */
+.toast-dot.info { background: #60a5fa; }
+
+@keyframes toastIslandIn {
+  from { transform: translateY(-10px) scale(0.96); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}

@@ -9,6 +9,7 @@ import { RepaymentService } from "../../services/repayment.service";
 import type { RepaymentSummary } from "../../services/repayment.service";
 import { useToast } from "../../context/ToastContext";
 import PinPromptModal from "../../components/user/PinPromptModal";
+import ContactBankManager from "../../components/user/ContactBankManager";
 
 type LoanRow = {
   loan_id: string;
@@ -780,6 +781,8 @@ const UserDashboard = () => {
           }
         }}
       />
+
+      <ContactBankManager enabled={Boolean(user.approvedByManagerId)} />
     </div>
   );
 };

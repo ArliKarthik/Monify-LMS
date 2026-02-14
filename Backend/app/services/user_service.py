@@ -90,6 +90,10 @@ class UserService:
             "approval_status": user["approval_status"],
             "has_digi_pin": bool(user.get("digi_pin_hash")),
             "is_minor": user.get("is_minor", False),
+            "approved_by_manager_id": (
+                str(user.get("approved_by_manager_id"))
+                if user.get("approved_by_manager_id") else None
+            ),
             "created_at": user["created_at"].isoformat()
         }
 
@@ -198,6 +202,10 @@ class UserService:
             "approval_status": user.get("approval_status"),
             "is_minor": user.get("is_minor", False),
             "has_digi_pin": bool(user.get("digi_pin_hash")),
+            "approved_by_manager_id": (
+                str(user.get("approved_by_manager_id"))
+                if user.get("approved_by_manager_id") else None
+            ),
 
             "kyc": {
                 "aadhaar": self._mask_aadhaar(user.get("aadhaar")),
