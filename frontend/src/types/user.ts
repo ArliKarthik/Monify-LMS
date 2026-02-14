@@ -27,6 +27,7 @@ export interface User {
   createdAt?: string;
   isMinor?: boolean;
   has_digi_pin?: boolean;
+  approvedByManagerId?: string;
 
   // KYC details (ONLY from /me/details)
   aadhaar?: string;                   // masked

@@ -7,6 +7,7 @@ import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/
 import ConfirmModal from "../../components/common/ConfirmModal";
 import { DocumentService } from "../../services/document.service";
 import type { IdentityDocType, IdentityDocument } from "../../services/document.service";
+import ContactBankManager from "../../components/user/ContactBankManager";
 
 const relations = ["Father", "Mother", "Spouse", "Brother", "Sister", "Other"];
 
@@ -769,6 +770,8 @@ const UserProfile = () => {
           await handleSave();
         }}
       />
+
+      <ContactBankManager enabled={Boolean(user.approvedByManagerId)} />
     </div>
   );
 };
