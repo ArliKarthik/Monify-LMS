@@ -4,6 +4,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import { ToastProvider } from "./context/ToastContext";
+import { GlobalLoaderProvider } from "./stores/globalLoaderStore";
+import GlobalTopLoader from "./components/loaders/GlobalTopLoader";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { AuthService } from "./services/auth.service";
 import LoanManagerLayout from "./layouts/LoanManagerLayout";
@@ -27,8 +29,8 @@ import RegisterPage from "./pages/RegisterPage";
 // User
 import UserDashboard from "./pages/user/UserDashboard";
 import UserProfile from "./pages/user/UserProfile";
+import UserLoanPage from "./pages/user/UserLoanPage";
 import DigiPinSetup from "./pages/user/DigiPinSetup";
-import AdminDashboard from "./pages/admin/AdminDashboard";
 
 // Admin
 import AdminLayout from "./layouts/AdminLayout";
@@ -69,9 +71,11 @@ const RootRedirect = () => {
 function App() {
   return (
     <ErrorBoundary>
-      <ToastProvider>
-        <BrowserRouter>
-      <Routes>
+      <GlobalLoaderProvider>
+        <ToastProvider>
+          <GlobalTopLoader />
+          <BrowserRouter>
+            <Routes>
         {/* Root */}
 
         <Route path="/" element={<RootRedirect />} />
@@ -93,6 +97,7 @@ function App() {
           }
         >
           <Route path="dashboard" element={<UserDashboard />} />
+          <Route path="loans" element={<UserLoanPage />} />
           <Route path="profile" element={<UserProfile />} />
           <Route path="digi-pin-setup" element={<DigiPinSetup />} />
         </Route>
@@ -151,8 +156,9 @@ function App() {
         {/* Catch-all */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-        </BrowserRouter>
-      </ToastProvider>
+          </BrowserRouter>
+        </ToastProvider>
+      </GlobalLoaderProvider>
     </ErrorBoundary>
   );
 }

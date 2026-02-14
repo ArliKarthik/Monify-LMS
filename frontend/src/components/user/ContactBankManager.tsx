@@ -49,9 +49,9 @@ const ContactBankManager = ({ enabled }: Props) => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 z-40 bg-green-600 text-white rounded-full shadow-lg px-4 py-3 hover:bg-green-700"
+        className="fixed bottom-6 right-6 z-40 bg-purple-300 text-black rounded-full shadow-lg px-4 py-3 hover:bg-purple-500"
       >
-        Contact
+        Help ❓
       </button>
 
       {open && (
