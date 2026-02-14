@@ -1,6 +1,6 @@
 import { Outlet } from "react-router-dom";
-import Navbar from "../components/Navbar";
-import Footer from "../components/Footer";
+import Navbar from "../components/common/Navbar";
+import DashboardFooter from "../components/common/DashboardFooter";
 import type { Role } from "../types/auth";
 
 interface Props {
@@ -20,7 +20,7 @@ const BankManagerLayout = ({role, setRole }: Props) => {
         </div>
       </main>
 
-      <Footer />
+      <DashboardFooter />
     </div>
   );
 };
