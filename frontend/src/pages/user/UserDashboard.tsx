@@ -126,12 +126,6 @@ const UserDashboard = () => {
         const profile = await UserService.getProfile();
         setUser(profile);
 
-        const hasDigiPin = profile.has_digi_pin;
-        if (hasDigiPin === false) {
-          navigate("/user/digi-pin-setup", { replace: true });
-          return;
-        }
-
         if (profile.kycStatus !== "COMPLETED") {
           toast.push({
             type: "info",
@@ -141,8 +135,32 @@ const UserDashboard = () => {
           return;
         }
 
+        if (profile.accountStatus !== "APPROVED") {
+          toast.push({
+            type: "info",
+            message:
+              profile.accountStatus === "PENDING"
+                ? "KYC submitted. Waiting for Bank Manager approval."
+                : profile.accountStatus === "REJECTED"
+                ? "Your profile was rejected. Please update and submit again."
+                : "Account not approved yet.",
+          });
+          navigate("/user/profile", { replace: true });
+          return;
+        }
+
         setBalance(0);
         setBalanceVisible(false);
+
+        // After approval, DigiPIN setup is mandatory for transactions.
+        // Don't auto-redirect; dashboard will show a welcome prompt.
+        if (profile.has_digi_pin === false) {
+          setLoans([]);
+          setTransactions([]);
+          setShowRepayments(false);
+          setRepayment(null);
+          return;
+        }
 
         try {
           await refreshLoans();
@@ -242,6 +260,32 @@ const UserDashboard = () => {
   const isMinorUser = Boolean(user.isMinor);
   const canApplyLoanFinal = canApplyLoan && !isMinorUser;
 
+  const needsDigiPinSetup =
+    user.kycStatus === "COMPLETED" &&
+    user.accountStatus === "APPROVED" &&
+    user.has_digi_pin === false;
+
+  if (needsDigiPinSetup) {
+    return (
+      <div className="p-6">
+        <div className="max-w-2xl mx-auto bg-white rounded-xl shadow p-6 space-y-3">
+          <h1 className="text-2xl font-semibold text-gray-900">Welcome to MONIFY</h1>
+          <p className="text-sm text-gray-700">
+            Your account is approved. To start using banking transactions (deposit, withdraw, balance check, loan repayments),
+            please set your DigiPIN now.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate("/user/digi-pin-setup")}
+            className="px-4 py-2 bg-green-600 text-white rounded"
+          >
+            Set DigiPIN
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const activeLoanApp = loans.find((l) =>
     ["APPROVED", "FINALIZED", "CLOSED", "PENDING", "MANUAL_REVIEW", "ESCALATED"].includes(
       String(l.status || "").toUpperCase()
@@ -281,10 +325,7 @@ const UserDashboard = () => {
           <div>
             <p className="text-sm text-gray-500">Available Balance</p>
             <p className="text-3xl font-bold text-gray-900">
-              {balanceVisible ? `Rs. ${balance.toLocaleString("en-IN")}` : "XXX"}
-            </p>
-            <p className="text-sm text-gray-500 mt-1">
-              KYC: {user.kycStatus ?? "-"} | Account: {user.accountStatus ?? "-"}
+              {balanceVisible ? `Rs. ${balance.toLocaleString("en-IN")}` : "XXXXXX.XXX"}
             </p>
           </div>
           <button

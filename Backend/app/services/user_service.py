@@ -159,6 +159,13 @@ class UserService:
         if user.get("digi_pin_hash"):
             raise ValueError("Digi PIN already set")
 
+        # DigiPIN can be set only after KYC completion and bank approval.
+        if user.get("kyc_status") != KYCStatus.COMPLETED:
+            raise ValueError("Please complete KYC before setting DigiPIN")
+
+        if user.get("approval_status") != UserApprovalStatus.APPROVED:
+            raise ValueError("Account not approved by bank manager yet")
+
         # verify aadhaar matches user's aadhaar on record
         if not user.get("aadhaar") or str(user.get("aadhaar")) != str(aadhaar):
             raise ValueError("Aadhaar does not match our records")
