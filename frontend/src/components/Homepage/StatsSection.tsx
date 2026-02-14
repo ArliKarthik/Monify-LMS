@@ -103,7 +103,7 @@ const StatsSection = () => {
             suffix="+"
           />
           <StatCounter
-            value={48}
+            value={4.8}
             label="Average Rating"
             icon={<Star className="text-green-600" size={32} />}
             suffix="/5"

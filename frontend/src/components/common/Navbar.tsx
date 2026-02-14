@@ -67,6 +67,7 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
     ],
     USER: [
       { label: "Dashboard", path: "/user/dashboard" },
+      { label: "Loans", path: "/user/loans" },
       { label: "Profile", path: "/user/profile" },
     ],
     LOAN_MANAGER: [
@@ -83,6 +84,27 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   const isActive = (path: string) =>
     location.pathname.startsWith(path);
 
+  // Role label mapping for badges
+  const getRoleLabel = (roleType: Role): string => {
+    const roleLabels: Record<Role, string> = {
+      USER: "User",
+      ADMIN: "Bank Admin",
+      BANK_MANAGER: "Bank Manager",
+      LOAN_MANAGER: "Loan Manager",
+    };
+    return roleLabels[roleType] || roleType;
+  };
+
+  const getRoleBgColor = (roleType: Role): string => {
+    const roleColors: Record<Role, string> = {
+      USER: "bg-blue-600",
+      ADMIN: "bg-red-600",
+      BANK_MANAGER: "bg-purple-600",
+      LOAN_MANAGER: "bg-orange-600",
+    };
+    return roleColors[roleType] || "bg-gray-600";
+  };
+
   return (
     <>
       <nav
@@ -95,12 +117,20 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
         <div className="w-full h-20 flex items-center justify-between px-6 lg:px-10">
 
           {/* Logo */}
-          <img
-            src={logo}
-            alt="Monify"
-            className="h-12 cursor-pointer"
-            onClick={() => navigate("/home")}
-          />
+          <div className="flex items-center gap-3">
+            <img
+              src={logo}
+              alt="Monify"
+              className="h-12 cursor-pointer"
+              onClick={() => navigate("/home")}
+            />
+            {/* Role Badge */}
+            {role && (
+              <div className={`${getRoleBgColor(role)} text-white px-3 py-1 rounded-full text-xs font-bold shadow-md`}>
+                {getRoleLabel(role)}
+              </div>
+            )}
+          </div>
 
           {/* Desktop Navigation */}
           <div className={`hidden md:flex items-center gap-8 text-md font-medium transition ${

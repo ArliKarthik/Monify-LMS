@@ -1,11 +1,13 @@
 // ============================================
-// LOGIN COMPONENT - FINAL
+// LOGIN COMPONENT - REDESIGNED
 // ============================================
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthService } from "../../services/auth.service";
 import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/aadhaar";
+import { Eye, EyeOff } from "lucide-react";
+import ButtonLoader from "../../components/loaders/ButtonLoader";
 
 // ============================================
 // Types
@@ -31,6 +33,7 @@ const Login = ({
   const [loginType, setLoginType] = useState<LoginType>("user");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -111,117 +114,158 @@ const Login = ({
   // ====================================
 
   return (
-    <div className="min-h-screen bg-gray-100 relative flex items-center justify-center">
+    <div className="min-h-screen bg-gradient-to-br from-cyan-100 via-teal-100 to-green-100 relative flex flex-col items-center justify-center p-4">
+      {/* Blur overlay when loading */}
+      {isLoading && (
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-40 transition-all duration-300" />
+      )}
+
+      {/* Animated background blobs */}
+      <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full blur-3xl animate-pulse" />
+      <div className="absolute bottom-0 left-0 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
+      
+      {/* Back to Home Button */}
       <button
         onClick={() => navigate("/home")}
-        className="absolute top-6 left-6 text-green-600 hover:text-green-700 font-medium"
+        className="absolute top-6 left-6 text-green-600 hover:text-green-700 font-semibold text-lg flex items-center gap-2 hover:underline transition-all duration-300"
       >
         ← Back to Home
       </button>
-      
-      <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
-        <h2 className="text-2xl font-bold text-center mb-6">
-          Monify - Login
-        </h2>
 
-        {/* Login Type Selector */}
-        <div className="flex gap-2 mb-6">
-          {["user", "manager", "admin"].map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => {
-                setLoginType(type as LoginType);
-                setIdentifier("");
-                setPassword("");
-                setError("");
-              }}
-              className={`flex-1 py-2 px-4 rounded ${
-                loginType === type
-                  ? "bg-green-600 text-white"
-                  : "bg-gray-200 text-gray-700"
-              }`}
+      {/* Main Card */}
+      <div className="relative z-10 w-full max-w-lg">
+        {/* White Card */}
+        <div className="bg-[#fcfbf6] rounded-2xl shadow-2xl p-8 md:p-10">
+          {/* Logo */}
+          <div className="flex justify-center mb-6">
+            <img 
+              src="/src/assets/monify-logo.png" 
+              alt="MONIFY Logo" 
+              className="h-12 w-auto drop-shadow-md"
+            />
+          </div>
+
+          {/* Tagline */}
+          <h1 className="text-center text-gray-700 font-semibold text-base mb-6">
+            Finance Made Simple. Growth Made Possible.
+          </h1>
+
+          {/* Login Type Selector */}
+          <div className="flex gap-3 mb-6 bg-gray-100 p-1.5 rounded-lg">
+            {[
+              { type: "user" as LoginType, label: "User", icon: "👤" },
+              { type: "manager" as LoginType, label: "Manager", icon: "👨‍💼" },
+              { type: "admin" as LoginType, label: "Admin", icon: "👨‍💻" },
+            ].map((item) => (
+              <button
+                key={item.type}
+                type="button"
+                onClick={() => {
+                  setLoginType(item.type);
+                  setIdentifier("");
+                  setPassword("");
+                  setError("");
+                }}
+                className={`flex-1 py-2 px-2 rounded-md font-semibold transition-all duration-300 text-xs md:text-sm ${
+                  loginType === item.type
+                    ? "bg-green-600 text-white shadow-md"
+                    : "bg-white text-gray-600 hover:bg-gray-50"
+                }`}
+              >
+                <span className="mr-1">{item.icon}</span>
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Login Form */}
+          <form onSubmit={handleLogin} className="space-y-5">
+            {/* Identifier Input */}
+            <div>
+              <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-3">
+                {loginType === "user" && "👤 Aadhaar Number"}
+                {loginType === "admin" && "👨‍💻 Username"}
+                {loginType === "manager" && "👨‍💼 Manager ID"}
+              </label>
+              <input
+                type="text"
+                value={identifier}
+                onChange={(e) => {
+                  if (loginType === "user") setIdentifier(formatAadhaar(e.target.value));
+                  else setIdentifier(e.target.value);
+                }}
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                placeholder={
+                  loginType === "user"
+                    ? "XXXX-XXXX-XXXX"
+                    : loginType === "admin"
+                    ? "Enter admin username"
+                    : "Enter manager ID"
+                }
+                required
+              />
+            </div>
+
+            {/* Password Input */}
+            <div>
+              <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-3">
+                🔐 Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  placeholder="Enter password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {/* Error Message */}
+            {error && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm font-medium flex items-center gap-2">
+                ⚠️ {error}
+              </div>
+            )}
+
+            {/* Login Button */}
+            <ButtonLoader
+              type="submit"
+              isLoading={isLoading}
+              loadingText="Logging in..."
+              variant="primary"
+              className="w-full py-2.5 text-base shadow-lg hover:shadow-xl"
+              disabled={isLoading}
             >
-              {type === "user"
-                ? "User"
-                : type === "manager"
-                ? "Manager"
-                : "Admin"}
-            </button>
-          ))}
-        </div>
+              Login
+            </ButtonLoader>
+          </form>
 
-        {/* Login Form */}
-        <form onSubmit={handleLogin}>
-          <div className="mb-4">
-            <label className="block text-sm font-medium mb-2">
-              {loginType === "user"
-                ? "Aadhaar Number"
-                : loginType === "admin"
-                ? "Username"
-                : "Manager ID"}
-            </label>
-
-            <input
-              type="text"
-              value={identifier}
-              onChange={(e) => {
-                if (loginType === "user") setIdentifier(formatAadhaar(e.target.value));
-                else setIdentifier(e.target.value);
-              }}
-              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
-              placeholder={
-                loginType === "user"
-                  ? "XXXX-XXXX-XXXX"
-                  : loginType === "admin"
-                  ? "Enter admin username"
-                  : "Enter manager ID"
-              }
-              required
-            />
-          </div>
-
-          <div className="mb-6">
-            <label className="block text-sm font-medium mb-2">
-              Password
-            </label>
-
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
-              placeholder="Enter password"
-              required
-            />
-          </div>
-
-          {error && (
-            <div className="mb-4 p-3 bg-red-100 text-red-700 rounded">
-              {error}
+          {/* Register Link */}
+          {loginType === "user" && (
+            <div className="mt-6 text-center border-t pt-4">
+              <p className="text-gray-600 text-sm mb-2">
+                Don't have an account?{" "}
+                <button
+                  type="button"
+                  onClick={() => navigate("/register")}
+                  className="text-green-600 font-bold hover:text-green-700 hover:underline transition-colors duration-300"
+                >
+                  Register
+                </button>
+              </p>
             </div>
           )}
-
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 disabled:bg-gray-400"
-          >
-            {isLoading ? "Logging in..." : "Login"}
-          </button>
-        </form>
-
-        {loginType === "user" && (
-          <div className="mt-4 text-center">
-            <button
-              type="button"
-              onClick={() => navigate("/register")}
-              className="text-green-600 hover:underline"
-            >
-              Don&apos;t have an account? Register
-            </button>
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );

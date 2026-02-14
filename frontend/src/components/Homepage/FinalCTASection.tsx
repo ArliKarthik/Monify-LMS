@@ -91,7 +91,7 @@ const FinalCTASection = () => {
                 <p className="text-white/80">Loans Disbursed</p>
               </div>
               <div>
-                <div className="text-4xl font-bold mb-2">4/5</div>
+                <div className="text-4xl font-bold mb-2">4.8/5</div>
                 <p className="text-white/80">Average Rating</p>
               </div>
             </div>
