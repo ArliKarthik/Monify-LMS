@@ -1,5 +1,5 @@
 import apiClient from "./api.client";
-import type { GlobalLoaderContextType } from "../context/GlobalLoaderContext";
+import type { GlobalLoaderContextType } from "../stores/globalLoaderStore";
 
 /**
  * Setup Axios Interceptors for Global Loader

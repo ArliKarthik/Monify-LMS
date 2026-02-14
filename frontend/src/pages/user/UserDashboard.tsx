@@ -6,6 +6,9 @@ import { UserService } from "../../services/user.service";
 import { AccountService } from "../../services/account.service";
 import { useToast } from "../../context/ToastContext";
 import ContactBankManager from "../../components/user/ContactBankManager";
+import ButtonLoader from "../../components/loaders/ButtonLoader";
+import CircularLoader from "../../components/loaders/CircularLoader";
+import { SkeletonCard, SkeletonTable } from "../../components/loaders";
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   const maybe = error as { response?: { data?: { detail?: string } } };
@@ -153,7 +156,28 @@ const UserDashboard = () => {
   };
 
   if (loading) {
-    return <div className="p-6 text-center text-gray-500">Loading dashboard...</div>;
+    return (
+      <div className="p-6 space-y-6">
+        {/* Status Alert Skeleton */}
+        <div className="h-12 bg-gradient-to-r from-gray-200 to-gray-100 rounded animate-pulse" />
+        
+        {/* Balance Card Skeleton */}
+        <SkeletonCard />
+        
+        {/* Transaction Section Skeleton */}
+        <SkeletonCard />
+        
+        {/* Transaction History Skeleton */}
+        <div className="bg-white rounded shadow p-6 space-y-4 animate-pulse">
+          <div className="h-6 bg-gray-200 rounded w-1/4" />
+          <div className="h-10 bg-gray-200 rounded" />
+          <SkeletonTable rows={3} columns={4} />
+        </div>
+        
+        {/* Loans Section Skeleton */}
+        <SkeletonCard />
+      </div>
+    );
   }
 
   if (!user) {
@@ -188,6 +212,12 @@ const UserDashboard = () => {
 
   return (
     <div className="p-6 space-y-6">
+      {/* Circular Loader for Transactions */}
+      <CircularLoader 
+        isLoading={processing}
+        text={moneyAction === "DEPOSIT" ? "Processing deposit..." : "Processing withdrawal..."}
+      />
+
       {user.accountStatus === "PENDING" && (
         <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           KYC submitted. Waiting for Bank Manager approval.
@@ -208,49 +238,59 @@ const UserDashboard = () => {
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm text-gray-500">Available Balance</p>
-            <p className="text-3xl font-bold text-gray-900">
+            <p className="text-3xl font-bold text-gray-900 transition-all duration-500 ease-in-out">
               {balanceVisible ? `Rs. ${balance.toLocaleString("en-IN")}` : "XXXXXX.XXX"}
             </p>
           </div>
-          <button
+          <ButtonLoader
+            type="button"
             onClick={() => setShowBalancePrompt(true)}
-            className="px-3 py-2 bg-green-600 text-white rounded text-sm disabled:opacity-50"
-            disabled={processing}
+            isLoading={checkingBalance}
+            disabled={processing || checkingBalance}
+            variant="primary"
+            className="px-3 py-2 text-sm"
           >
             Check Balance
-          </button>
+          </ButtonLoader>
         </div>
 
-        {showBalancePrompt && (
-          <div className="mt-4 flex flex-col md:flex-row gap-2">
+        {/* Balance Input with Smooth Transition */}
+        <div className={`transition-all duration-300 ease-in-out overflow-hidden ${showBalancePrompt ? 'mt-4 max-h-20 opacity-100' : 'max-h-0 opacity-0'}`}>
+          <div className="flex flex-col md:flex-row gap-2">
             <input
               type="password"
               value={balancePin}
               onChange={(e) => setBalancePin(e.target.value)}
-              className="border rounded px-3 py-2 md:w-80"
+              className="border rounded px-3 py-2 md:flex-1 transition-all duration-300"
               placeholder="Enter DigiPIN to view balance"
               maxLength={6}
+              disabled={checkingBalance}
             />
             <div className="flex gap-2">
-              <button
+              <ButtonLoader
+                type="button"
                 onClick={handleSecureBalanceCheck}
+                isLoading={checkingBalance}
                 disabled={checkingBalance}
-                className="px-3 py-2 bg-green-600 text-white rounded disabled:opacity-50"
+                variant="primary"
+                className="px-3 py-2 text-sm"
               >
-                {checkingBalance ? "Checking..." : "Verify"}
-              </button>
+                Verify
+              </ButtonLoader>
               <button
+                type="button"
                 onClick={() => {
                   setShowBalancePrompt(false);
                   setBalancePin("");
                 }}
-                className="px-3 py-2 border rounded"
+                disabled={checkingBalance}
+                className="px-3 py-2 border rounded disabled:opacity-50 transition-all duration-300"
               >
                 Cancel
               </button>
             </div>
           </div>
-        )}
+        </div>
       </div>
 
       <div className="bg-white rounded shadow p-6 space-y-4">
@@ -309,17 +349,16 @@ const UserDashboard = () => {
           />
         </div>
 
-        <button
+        <ButtonLoader
+          type="button"
           onClick={handleAmountAction}
+          isLoading={processing}
           disabled={processing}
-          className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
+          variant="primary"
+          className="w-full py-2 text-sm"
         >
-          {processing
-            ? "Processing..."
-            : moneyAction === "DEPOSIT"
-            ? "Submit Deposit"
-            : "Submit Withdraw"}
-        </button>
+          {moneyAction === "DEPOSIT" ? "Submit Deposit" : "Submit Withdraw"}
+        </ButtonLoader>
       </div>
 
       <div className="bg-white rounded shadow p-6 space-y-4">

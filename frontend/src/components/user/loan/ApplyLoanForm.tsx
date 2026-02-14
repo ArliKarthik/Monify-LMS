@@ -4,6 +4,8 @@ import { UserService } from "../../../services/user.service";
 import { UploadService } from "../../../services/upload.service";
 import { LoanPreviewService } from "../../../services/loanPreview.service";
 import type { LoanPreviewResponse } from "../../../services/loanPreview.service";
+import ButtonLoader from "../../loaders/ButtonLoader";
+import EmiCalculationLoader from "../../loaders/EmiCalculationLoader";
 
 interface Props {
   user: User;
@@ -186,6 +188,7 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
       </div>
 
       <button
+        type="button"
         onClick={async () => {
           setServerPreview(null);
           setPreviewError(null);
@@ -212,6 +215,12 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
         {previewLoading ? "Previewing..." : "Preview EMI"}
       </button>
 
+      {/* EMI Calculation Loader */}
+      <EmiCalculationLoader 
+        isLoading={previewLoading}
+        message="Calculating your EMI and eligibility..."
+      />
+
       {previewError && <div className="text-sm text-red-600 mt-2">{previewError}</div>}
 
       {showPreview && serverPreview && (
@@ -232,46 +241,52 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
           {applyError && <div className="text-sm text-red-600">{applyError}</div>}
           {applySuccess && <div className="text-sm text-green-700">{applySuccess}</div>}
 
-          <button
-            onClick={async () => {
-              setApplyError(null);
-              setApplySuccess(null);
-              if (!reason.trim() || reason.trim().length < 10) {
-                setApplyError("Reason must be at least 10 characters");
-                return;
-              }
-              setApplyLoading(true);
-              try {
-                const idempotency = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-                await UserService.applyForLoan(
-                  {
-                    loan_type: "PERSONAL",
-                    loan_amount: previewPayload.loan_amount,
-                    tenure_months: previewPayload.tenure_months,
-                    reason: reason.trim(),
-                    income_slip_url: previewPayload.income_slip_url,
-                    monthly_income: previewPayload.monthly_income,
-                    occupation: previewPayload.occupation,
-                    pending_emis: 0,
-                    previous_loans: 0,
-                  },
-                  idempotency
-                );
-                setApplySuccess("Loan application submitted");
-                if (onApplied) {
-                  await onApplied();
+          <div className="mt-3">
+            <ButtonLoader
+              type="button"
+              onClick={async () => {
+                setApplyError(null);
+                setApplySuccess(null);
+                if (!reason.trim() || reason.trim().length < 10) {
+                  setApplyError("Reason must be at least 10 characters");
+                  return;
                 }
-              } catch (e: unknown) {
-                setApplyError(getErrorMessage(e, "Loan apply failed"));
-              } finally {
-                setApplyLoading(false);
-              }
-            }}
-            className="mt-3 px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
-            disabled={disabled || applyLoading}
-          >
-            {applyLoading ? "Applying..." : "Submit Loan Application"}
-          </button>
+                setApplyLoading(true);
+                try {
+                  const idempotency = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+                  await UserService.applyForLoan(
+                    {
+                      loan_type: "PERSONAL",
+                      loan_amount: previewPayload.loan_amount,
+                      tenure_months: previewPayload.tenure_months,
+                      reason: reason.trim(),
+                      income_slip_url: previewPayload.income_slip_url,
+                      monthly_income: previewPayload.monthly_income,
+                      occupation: previewPayload.occupation,
+                      pending_emis: 0,
+                      previous_loans: 0,
+                    },
+                    idempotency
+                  );
+                  setApplySuccess("Loan application submitted");
+                  if (onApplied) {
+                    await onApplied();
+                  }
+                } catch (e: unknown) {
+                  setApplyError(getErrorMessage(e, "Loan apply failed"));
+                } finally {
+                  setApplyLoading(false);
+                }
+              }}
+              isLoading={applyLoading}
+              loadingText="Submitting..."
+              variant="primary"
+              disabled={disabled || applyLoading}
+              className="w-full py-2 text-sm"
+            >
+              Submit Loan Application
+            </ButtonLoader>
+          </div>
         </div>
       )}
     </div>

@@ -9,6 +9,9 @@
 export { default as ButtonLoader } from "./ButtonLoader";
 export type { default as ButtonLoaderProps } from "./ButtonLoader";
 
+// Circular Loader
+export { default as CircularLoader } from "./CircularLoader";
+
 // Process Loaders
 export { default as LoanProcessingLoader } from "./LoanProcessingLoader";
 export { default as EmiCalculationLoader } from "./EmiCalculationLoader";
