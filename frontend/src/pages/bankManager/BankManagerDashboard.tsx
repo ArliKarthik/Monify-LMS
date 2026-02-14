@@ -4,6 +4,7 @@ import { BankManagerService } from "../../services/bankManager.service";
 import { AuthService } from "../../services/auth.service";
 import monifyLogo from "../../assets/monify-logo.png";
 import { useToast } from "../../context/ToastContext";
+import Footer from "../../components/common/Footer";
 
 type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "DELETED";
 type KYCStatus = "PENDING" | "COMPLETED";
@@ -125,6 +126,8 @@ const BankManagerDashboard = () => {
 
   const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [details, setDetails] = useState<UserDetails | null>(null);
@@ -180,6 +183,7 @@ const BankManagerDashboard = () => {
 
       const data = await BankManagerService.listUsers(payload);
       setRows(Array.isArray(data) ? data : []);
+      setPage(1);
     } catch (err: any) {
       const msg = err?.response?.data?.detail || "Failed to load users";
       setError(typeof msg === "string" ? msg : "Failed to load users");
@@ -205,6 +209,10 @@ const BankManagerDashboard = () => {
       );
     });
   }, [rows, search]);
+
+  const total = filteredRows.length;
+  const start = (page - 1) * pageSize;
+  const displayed = filteredRows.slice(start, start + pageSize);
 
   const openDetails = async (userId: string) => {
     setSelectedUserId(userId);
@@ -342,8 +350,6 @@ const BankManagerDashboard = () => {
             <img src={monifyLogo} alt="Monify" className="h-8 w-auto" />
           </div>
           <nav className="flex items-center gap-6 text-sm text-gray-800">
-            <button type="button" className="hover:text-black">Managers</button>
-            <button type="button" className="hover:text-black">Users</button>
             <button type="button" onClick={handleLogout} className="font-semibold text-red-600 hover:text-red-700">
               Logout
             </button>
@@ -482,7 +488,7 @@ const BankManagerDashboard = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
-                  {filteredRows.map((row) => (
+                  {displayed.map((row) => (
                     <tr key={row.user_id}>
                       <td className="px-4 py-3">
                         <p className="font-medium text-gray-900">{row.name || "-"}</p>
@@ -521,7 +527,44 @@ const BankManagerDashboard = () => {
             </div>
           )}
         </div>
+
+        {/* Pagination */}
+        <div className="flex items-center justify-end mt-4">
+          <div className="flex items-center gap-2">
+            <label className="text-sm">Page size:</label>
+            <select
+              value={pageSize}
+              onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+              className="border rounded px-2 py-1 text-sm"
+            >
+              <option value={5}>5</option>
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+            </select>
+
+            <div className="text-sm">
+              {total === 0 ? 0 : start + 1} - {Math.min(start + pageSize, total)} of {total}
+            </div>
+
+            <button
+              disabled={page === 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-2 py-1 border rounded text-sm"
+            >
+              Prev
+            </button>
+            <button
+              disabled={start + pageSize >= total}
+              onClick={() => setPage((p) => p + 1)}
+              className="px-2 py-1 border rounded text-sm"
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </main>
+
+      <Footer />
 
       {selectedUserId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

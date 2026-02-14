@@ -55,6 +55,9 @@ class AdminService:
         query = {}
         if status:
             query["status"] = status
+        else:
+            # exclude soft-deleted managers from default listing
+            query["is_deleted"] = {"$ne": True}
 
         cursor = self.manager_repo.collection.find(query)
         managers = []
@@ -99,12 +102,117 @@ class AdminService:
             raise ValueError("Manager not found")
 
 
-    async def delete_manager(self, manager_id: str):
-        result = await self.manager_repo.collection.delete_one(
-            {"manager_id": manager_id}
-        )
-        if result.deleted_count == 0:
+    async def delete_manager(self, manager_id: str, admin_id: str):
+        # Soft-delete manager and reassign/escalate dependent resources.
+        manager = await self.manager_repo.find_by_manager_id(manager_id)
+        if not manager:
             raise ValueError("Manager not found")
+
+        # perform soft delete on manager
+        await self.manager_repo.soft_delete(manager_id, deleted_by=admin_id)
+
+        # Create audit log for manager deletion
+        await self.audit_repo.create({
+            "actor_id": admin_id,
+            "actor_role": "ADMIN",
+            "action": "MANAGER_DELETED",
+            "entity_type": "MANAGER",
+            "entity_id": manager_id,
+            "remarks": f"Manager {manager_id} soft-deleted by admin {admin_id}",
+            "timestamp": datetime.utcnow()
+        })
+
+        # If the manager was a LOAN_MANAGER, escalate their active/pending loan applications
+        if manager.get("role") == Role.LOAN_MANAGER:
+            # Escalate loan applications that the manager may have been handling.
+            # We consider loans where decided_by / escalated_by / confirmed_by / finalized_by reference this manager
+            from bson import ObjectId
+
+            manager_obj_id = None
+            try:
+                if ObjectId.is_valid(str(manager.get("_id"))):
+                    manager_obj_id = ObjectId(str(manager.get("_id")))
+            except Exception:
+                manager_obj_id = None
+
+            # Build a filter to find loan applications potentially acted on by this manager
+            filter_query = {
+                "$or": [
+                    {"decided_by": manager_obj_id} if manager_obj_id else {},
+                    {"escalated_by": manager_obj_id} if manager_obj_id else {},
+                    {"confirmed_by": manager_obj_id} if manager_obj_id else {},
+                    {"finalized_by": manager_obj_id} if manager_obj_id else {}
+                ]
+            }
+
+            # Clean empty dicts from $or
+            filter_query["$or"] = [q for q in filter_query["$or"] if q]
+            if len(filter_query["$or"]) > 0:
+                # Only escalate loan applications that are not already escalated or finalized/rejected
+                update_selector = {
+                    "$set": {
+                        "escalated": True,
+                        "escalated_reason": "Manager deleted - auto escalation",
+                        "escalated_by": manager_obj_id if manager_obj_id else None,
+                        "escalated_at": datetime.utcnow(),
+                        "status": LoanApplicationStatus.ESCALATED
+                    }
+                }
+
+                result = await self.loan_repo.collection.update_many(
+                    {
+                        "$and": [
+                            filter_query,
+                            {"status": {"$nin": [LoanApplicationStatus.FINALIZED, LoanApplicationStatus.REJECTED]}}
+                        ]
+                    },
+                    update_selector
+                )
+
+                # Create audit logs for updated loans
+                if result.modified_count > 0:
+                    cursor = self.loan_repo.collection.find({"escalated_reason": "Manager deleted - auto escalation"})
+                    async for loan in cursor:
+                        await self.audit_repo.create({
+                            "actor_id": admin_id,
+                            "actor_role": "ADMIN",
+                            "action": "LOAN_AUTOMATICALLY_ESCALATED",
+                            "entity_type": "LOAN_APPLICATION",
+                            "entity_id": str(loan.get("_id")),
+                            "remarks": f"Escalated due to manager {manager_id} deletion",
+                            "timestamp": datetime.utcnow()
+                        })
+
+        # If the manager was a BANK_MANAGER, remove approvals assigned by them (avoid orphaned approval refs)
+        if manager.get("role") == Role.BANK_MANAGER:
+            from bson import ObjectId
+            manager_obj_id = None
+            try:
+                if ObjectId.is_valid(str(manager.get("_id"))):
+                    manager_obj_id = ObjectId(str(manager.get("_id")))
+            except Exception:
+                manager_obj_id = None
+
+            if manager_obj_id:
+                # Clear approved_by_manager_id for users who were approved by this manager
+                res = await self.user_repo.collection.update_many(
+                    {"approved_by_manager_id": manager_obj_id},
+                    {"$set": {"approved_by_manager_id": None}}
+                )
+
+                if res.modified_count > 0:
+                    # create audit entries for affected users
+                    cursor = self.user_repo.collection.find({"approved_by_manager_id": None, "approval_status": {"$in": ["APPROVED", "DELETED"]}})
+                    async for user in cursor:
+                        await self.audit_repo.create({
+                            "actor_id": admin_id,
+                            "actor_role": "ADMIN",
+                            "action": "USER_APPROVAL_REASSIGNED",
+                            "entity_type": "USER",
+                            "entity_id": str(user.get("_id")),
+                            "remarks": f"Cleared approved_by_manager_id due to bank manager {manager_id} deletion",
+                            "timestamp": datetime.utcnow()
+                        })
 
     # ========================
     # USER OVERSIGHT

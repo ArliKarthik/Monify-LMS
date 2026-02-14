@@ -29,6 +29,33 @@ class LoanManagerService:
         self.user_repo = UserRepository()
         self.account_service = AccountService()
 
+    # -----------------------------
+    # Internal audit helper
+    # -----------------------------
+    async def _log_audit(
+        self,
+        actor_id: str,
+        action: str,
+        entity_id: str,
+        entity_type: str = "LOAN_APPLICATION",
+        remarks: str | None = None,
+        actor_role: str = "LOAN_MANAGER",
+    ):
+        """Create a standardized audit entry."""
+        try:
+            await self.audit_repo.create({
+                "actor_id": actor_id,
+                "actor_role": actor_role,
+                "action": action,
+                "entity_type": entity_type,
+                "entity_id": entity_id,
+                "remarks": remarks,
+                "timestamp": datetime.utcnow()
+            })
+        except Exception:
+            # keep business logic resilient to audit write failures
+            return
+
     # =====================================================
     # INTERNAL: CREATE ACTIVE LOAN + EMI SCHEDULE
     # =====================================================
@@ -179,6 +206,13 @@ class LoanManagerService:
                     }
                 }
             )
+            # Audit: manual rejection
+            await self._log_audit(
+                actor_id=manager_id,
+                action="LOAN_REJECTED",
+                entity_id=loan_id,
+                remarks=reason
+            )
             return
 
         # APPROVE path
@@ -191,6 +225,12 @@ class LoanManagerService:
                     "decided_at": datetime.utcnow()
                 }
             }
+        )
+        # Audit: manual approval
+        await self._log_audit(
+            actor_id=manager_id,
+            action="LOAN_APPROVED",
+            entity_id=loan_id
         )
 
         # Create active loan and EMIs only if not already created
@@ -297,6 +337,13 @@ class LoanManagerService:
             }
         )
 
+        # Audit: auto-approved confirmation
+        await self._log_audit(
+            actor_id=manager_id,
+            action="LOAN_AUTO_APPROVED_CONFIRMED",
+            entity_id=loan_id
+        )
+
         if not loan.get("active_loan_id"):
             active_id, emi_amt = await self._create_active_loan_and_emis(
                 loan,
@@ -358,15 +405,12 @@ class LoanManagerService:
                 }
             }
         )
-
-        await self.audit_repo.create({
-            "actor_id": manager_id,
-            "actor_role": "LOAN_MANAGER",
-            "action": "LOAN_AUTO_REJECTED_CONFIRMED",
-            "entity_type": "LOAN_APPLICATION",
-            "entity_id": loan_id,
-            "timestamp": datetime.utcnow()
-        })
+        # Audit: auto-rejected confirmation
+        await self._log_audit(
+            actor_id=manager_id,
+            action="LOAN_AUTO_REJECTED_CONFIRMED",
+            entity_id=loan_id
+        )
 
     # =====================================================
     # FINALIZE LOAN (ONLY ESCALATED LOANS)
