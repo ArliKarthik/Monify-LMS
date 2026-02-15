@@ -607,6 +607,7 @@ const BankManagerDashboard = () => {
     currentApprovalStatus === "PENDING" && currentKycStatus === "COMPLETED";
   const canDeleteUser = currentApprovalStatus !== "DELETED";
   const hasEscalatedRequest = !!selectedRow?.deletion_requested;
+  const canEditKycDraft = true;
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -1091,7 +1092,8 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, aadhaar: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                         <div>
@@ -1102,7 +1104,8 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, pan: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                         <div>
@@ -1114,7 +1117,8 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, dob: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                         <div>
@@ -1125,7 +1129,8 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, gender: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           >
                             <option value="">Select</option>
                             <option value="MALE">Male</option>
@@ -1141,7 +1146,8 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, occupation: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                         <div>
@@ -1155,7 +1161,8 @@ const BankManagerDashboard = () => {
                               }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                         <div>
@@ -1169,7 +1176,8 @@ const BankManagerDashboard = () => {
                               }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                         <div>
@@ -1183,7 +1191,8 @@ const BankManagerDashboard = () => {
                               }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                         <div>
@@ -1197,7 +1206,8 @@ const BankManagerDashboard = () => {
                               }) : prev);
                               setDraftDirty(true);
                             }}
-                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
+                            disabled={!canEditKycDraft}
                           />
                         </div>
                       </div>
@@ -1215,7 +1225,7 @@ const BankManagerDashboard = () => {
                           type="button"
                           onClick={saveDraft}
                           className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                          disabled={!draftDirty || draftSaving}
+                          disabled={!canEditKycDraft || !draftDirty || draftSaving}
                         >
                           {draftSaving ? "Saving..." : "Save Draft"}
                         </button>
@@ -1227,6 +1237,7 @@ const BankManagerDashboard = () => {
                             setDraftDirty(false);
                           }}
                           className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                          disabled={!canEditKycDraft}
                         >
                           Discard Changes
                         </button>
