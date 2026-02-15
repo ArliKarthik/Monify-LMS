@@ -4,7 +4,8 @@ import { BankManagerService, type AccountDetails, type ManagerProfile } from "..
 import { AuthService } from "../../services/auth.service";
 import monifyLogo from "../../assets/monify-logo.png";
 import { useToast } from "../../context/ToastContext";
-import Footer from "../../components/common/Footer";
+// import Footer from "../../components/common/Footer";
+
 import { QueryService, type ManagerNotificationItem, type QueryMessage } from "../../services/query.service";
 
 type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "DELETED";
@@ -997,7 +998,7 @@ const BankManagerDashboard = () => {
         </div>
       )}
 
-      <Footer />
+      {/* <Footer /> */}
 
       {selectedUserId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

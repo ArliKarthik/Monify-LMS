@@ -40,7 +40,7 @@ const ButtonLoader = ({
   type = "button",
 }: ButtonLoaderProps) => {
   const baseStyles =
-    "flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-semibold transition-all duration-200 w-full";
+    "flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-semibold transition-all duration-200 whitespace-nowrap";
 
   const variantStyles: Record<string, string> = {
     primary: "bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700 disabled:from-green-400 disabled:to-emerald-400 shadow-md hover:shadow-lg",
