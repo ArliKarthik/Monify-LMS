@@ -187,7 +187,7 @@ const kycBadgeClass = (status?: KYCStatus) => {
 };
 
 const BankManagerDashboard = () => {
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
   const toast = useToast();
   const [rows, setRows] = useState<BankUserRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -593,6 +593,11 @@ const BankManagerDashboard = () => {
     }
   };
 
+  const handleLogout = () => {
+    AuthService.logout();
+    navigate("/home", { replace: true });
+  };
+
 
   const currentApprovalStatus =
     details?.approval_status || selectedRow?.approval_status || "PENDING";
@@ -604,31 +609,6 @@ const BankManagerDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gray-100">
-      <header className="border-b bg-white">
-        <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center">
-            <img src={monifyLogo} alt="Monify" className="h-8 w-auto" />
-          </div>
-          <nav className="flex items-center gap-6 text-sm text-gray-800">
-            <button
-              type="button"
-              onClick={() => setNotificationOpen((prev) => !prev)}
-              className="relative font-semibold text-gray-700 hover:text-green-700"
-            >
-              Notifications
-              {unreadCount > 0 && (
-                <span className="ml-2 inline-flex min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-            <button type="button" onClick={handleLogout} className="font-semibold text-red-600 hover:text-red-700">
-              Logout
-            </button>
-          </nav>
-        </div>
-      </header>
-
       <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-xl font-semibold text-gray-900">Users</h1>
