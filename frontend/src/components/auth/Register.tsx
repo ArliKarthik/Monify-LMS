@@ -8,6 +8,7 @@ import { AuthService } from "../../services/auth.service";
 import { useToast } from "../../context/ToastContext";
 import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/aadhaar";
 import { Eye, EyeOff, CheckCircle, Shield, Lock } from "lucide-react";
+import CircularLoader from "../loaders/CircularLoader";
 
 interface RegisterProps {
   isOpen?: boolean;
@@ -88,6 +89,12 @@ const Register = ({
   return (
     <div className="min-h-screen flex items-center justify-center
 bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
+      {/* Circular Loader when registering */}
+      <CircularLoader 
+        isLoading={isLoading}
+        text="Creating your account..."
+      />
+
       {/* Animated background blobs */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full blur-3xl animate-pulse" />
       <div className="absolute bottom-0 left-0 w-80 h-80 bg-white/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }} />
@@ -243,9 +250,9 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
               <button
                 type="submit"
                 disabled={isLoading}
-                className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 text-white py-2.5 rounded-lg font-bold hover:from-green-700 hover:to-emerald-700 disabled:from-gray-400 disabled:to-gray-400 transition-all duration-300 shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 text-sm"
+                className="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 text-white py-2.5 rounded-lg font-bold hover:from-green-700 hover:to-emerald-700 disabled:from-gray-400 disabled:to-gray-400 transition-all duration-300 shadow-lg hover:shadow-xl text-sm"
               >
-                {isLoading ? "Registering..." : "Register"}
+                Register
               </button>
             </div>
           </form>

@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { AuthService } from "../../services/auth.service";
 import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/aadhaar";
 import { Eye, EyeOff } from "lucide-react";
-import ButtonLoader from "../../components/loaders/ButtonLoader";
+import CircularLoader from "../../components/loaders/CircularLoader";
 
 // ============================================
 // Types
@@ -115,10 +115,11 @@ const Login = ({
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-cyan-100 via-teal-100 to-green-100 relative flex flex-col items-center justify-center p-4">
-      {/* Blur overlay when loading */}
-      {isLoading && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-40 transition-all duration-300" />
-      )}
+      {/* Circular Loader when logging in */}
+      <CircularLoader 
+        isLoading={isLoading}
+        text="Logging in..."
+      />
 
       {/* Animated background blobs */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full blur-3xl animate-pulse" />
@@ -238,16 +239,13 @@ const Login = ({
             )}
 
             {/* Login Button */}
-            <ButtonLoader
+            <button
               type="submit"
-              isLoading={isLoading}
-              loadingText="Logging in..."
-              variant="primary"
-              className="w-full py-2.5 text-base shadow-lg hover:shadow-xl"
               disabled={isLoading}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-semibold transition-all duration-200 w-full bg-gradient-to-r from-green-600 to-emerald-600 text-white hover:from-green-700 hover:to-emerald-700 disabled:from-green-400 disabled:to-emerald-400 shadow-md hover:shadow-lg text-base"
             >
               Login
-            </ButtonLoader>
+            </button>
           </form>
 
           {/* Register Link */}

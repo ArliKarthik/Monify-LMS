@@ -1,10 +1,12 @@
 // ============================================
 // APP.TSX - ROLE-BASED ROUTING (FINAL)
 // ============================================
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 import { ToastProvider } from "./context/ToastContext";
-import { GlobalLoaderProvider } from "./stores/globalLoaderStore";
+import { GlobalLoaderProvider, useGlobalLoader } from "./stores/globalLoaderStore";
+import { setupGlobalLoaderInterceptors } from "./services/globalLoaderInterceptor";
 import GlobalTopLoader from "./components/loaders/GlobalTopLoader";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { AuthService } from "./services/auth.service";
@@ -66,73 +68,73 @@ const RootRedirect = () => {
 };
 
 // ============================================
-// App Component
+// Inner App Content (uses GlobalLoader context)
 // ============================================
-function App() {
+const AppContent = () => {
+  const loaderContext = useGlobalLoader();
+
+  useEffect(() => {
+    setupGlobalLoaderInterceptors(loaderContext);
+  }, [loaderContext]);
+
   return (
-    <ErrorBoundary>
-      <GlobalLoaderProvider>
-        <ToastProvider>
-          <GlobalTopLoader />
-          <BrowserRouter>
-            <Routes>
-        {/* Root */}
+    <>
+      <GlobalTopLoader />
+      <BrowserRouter>
+        <Routes>
+          {/* Root */}
+          <Route path="/" element={<RootRedirect />} />
 
-        <Route path="/" element={<RootRedirect />} />
+          {/* Public */}
+          <Route path="/home" element={<Home />}>
+            <Route index element={<Hero />} />
+          </Route>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
 
-        {/* Public */}
-        <Route path="/home" element={<Home  />}>
-        <Route index element={<Hero />} />
-      </Route>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+          {/* USER */}
+          <Route
+            path="/user"
+            element={
+              <ProtectedRoute allowedRoles={["USER"]}>
+                <UserLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="dashboard" element={<UserDashboard />} />
+            <Route path="loans" element={<UserLoanPage />} />
+            <Route path="profile" element={<UserProfile />} />
+            <Route path="digi-pin-setup" element={<DigiPinSetup />} />
+          </Route>
 
-        {/* USER */}
-        <Route
-          path="/user"
-          element={
-            <ProtectedRoute allowedRoles={["USER"]}>
-              <UserLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="dashboard" element={<UserDashboard />} />
-          <Route path="loans" element={<UserLoanPage />} />
-          <Route path="profile" element={<UserProfile />} />
-          <Route path="digi-pin-setup" element={<DigiPinSetup />} />
-        </Route>
+          {/* BANK MANAGER */}
+          <Route
+            path="/bank-manager"
+            element={
+              <ProtectedRoute allowedRoles={["BANK_MANAGER"]}>
+                <BankManagerLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="dashboard" element={<BankManagerDashboard />} />
+            <Route path="queries" element={<QueriesPage />} />
+          </Route>
 
+          {/* LOAN MANAGER */}
+          <Route
+            path="/loan-manager"
+            element={
+              <ProtectedRoute allowedRoles={["LOAN_MANAGER"]}>
+                <LoanManagerLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="dashboard" element={<LoanManagerDashboard />} />
+            <Route path="escalated" element={<EscalatedLoans />} />
+            <Route path="history" element={<LoanHistory />} />
+          </Route>
 
-        <Route
-          path="/bank-manager"
-          element={
-            <ProtectedRoute allowedRoles={["BANK_MANAGER"]}>
-              <BankManagerLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="dashboard" element={<BankManagerDashboard />} />
-          <Route path="queries" element={<QueriesPage />} />
-        </Route>
-
-
-        {/* LOAN MANAGER (enable later) */}
-        
-        <Route
-          path="/loan-manager"
-          element={
-            <ProtectedRoute allowedRoles={["LOAN_MANAGER"]}>
-              <LoanManagerLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="dashboard" element={<LoanManagerDashboard/>}/>
-          <Route path="escalated" element={<EscalatedLoans />} />
-          <Route path="history" element={<LoanHistory />} />
-        </Route>
-       
-
-        {/* ADMIN */}
+          {/* ADMIN */}
           <Route
             path="/admin"
             element={
@@ -141,22 +143,29 @@ function App() {
               </ProtectedRoute>
             }
           >
-            {/* <Route path="dashboard" element={<AdminDashboard />}> */}
-              
-              {/* DEFAULT PAGE */}
-              <Route index element={<Navigate to="managers" replace />} />
-
-              <Route path="managers" element={<ManagerPage />} />
-              <Route path="users" element={<UserPage />} />
-              <Route path="escalated-loans" element={<EscalatedLoansPage />} />
-            {/* </Route> */}
+            <Route index element={<Navigate to="managers" replace />} />
+            <Route path="managers" element={<ManagerPage />} />
+            <Route path="users" element={<UserPage />} />
+            <Route path="escalated-loans" element={<EscalatedLoansPage />} />
           </Route>
 
+          {/* Catch-all */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </>
+  );
+};
 
-        {/* Catch-all */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-          </BrowserRouter>
+// ============================================
+// App Component
+// ============================================
+function App() {
+  return (
+    <ErrorBoundary>
+      <GlobalLoaderProvider>
+        <ToastProvider>
+          <AppContent />
         </ToastProvider>
       </GlobalLoaderProvider>
     </ErrorBoundary>
