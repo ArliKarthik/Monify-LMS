@@ -22,6 +22,10 @@ class SendMessageRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000)
 
 
+class ReadStatusRequest(BaseModel):
+    read: bool = True
+
+
 async def _get_user_manager_pair(user_id: str):
     user = await user_repo.find_by_id(user_id)
     if not user:
@@ -102,6 +106,8 @@ async def send_my_message(
         "sender_role": "USER",
         "message": payload.message.strip(),
         "created_at": datetime.utcnow(),
+        "is_read_by_manager": False,
+        "is_read_by_user": True,
     }
     await db.query_messages.insert_one(doc)
     return {"message": "Sent"}
@@ -186,7 +192,104 @@ async def reply_to_user(
         "sender_role": "BANK_MANAGER",
         "message": payload.message.strip(),
         "created_at": datetime.utcnow(),
+        "is_read_by_manager": True,
+        "is_read_by_user": False,
     }
     await db.query_messages.insert_one(doc)
     return {"message": "Sent"}
+
+
+@router.get("/manager/notifications")
+async def list_manager_notifications(auth: AuthContext = Depends(get_current_user)):
+    if auth.role != Role.BANK_MANAGER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    cursor = (
+        db.query_messages
+        .find({
+            "manager_id": ObjectId(auth.user_id),
+            "sender_role": "USER",
+            "is_read_by_manager": {"$ne": True}
+        })
+        .sort("created_at", 1)
+        .limit(1000)
+    )
+
+    grouped = {}
+    async for m in cursor:
+        uid = str(m.get("user_id"))
+        if not uid:
+            continue
+        entry = grouped.setdefault(uid, {
+            "user_id": uid,
+            "unread_count": 0,
+            "last_message": None,
+            "last_created_at": None,
+            "last_message_id": None,
+        })
+        entry["unread_count"] += 1
+        entry["last_message"] = m.get("message")
+        entry["last_created_at"] = m.get("created_at")
+        entry["last_message_id"] = str(m.get("_id"))
+
+    items = []
+    total_unread = 0
+    for uid, entry in grouped.items():
+        total_unread += entry["unread_count"]
+        user = await user_repo.find_by_id(uid)
+        items.append({
+            **entry,
+            "name": user.get("name") if user else None,
+            "phone": user.get("phone") if user else None,
+            "last_created_at": entry["last_created_at"].isoformat() if entry["last_created_at"] else None
+        })
+
+    items.sort(key=lambda x: x.get("last_created_at") or "", reverse=True)
+    return {"total_unread": total_unread, "items": items}
+
+
+@router.patch("/manager/messages/{message_id}/read")
+async def mark_message_read_state(
+    message_id: str,
+    payload: ReadStatusRequest,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.BANK_MANAGER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if not ObjectId.is_valid(message_id):
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    msg = await db.query_messages.find_one({"_id": ObjectId(message_id)})
+    if not msg or str(msg.get("manager_id")) != str(auth.user_id):
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    await db.query_messages.update_one(
+        {"_id": ObjectId(message_id)},
+        {"$set": {"is_read_by_manager": bool(payload.read)}}
+    )
+    return {"message": "Updated"}
+
+
+@router.patch("/manager/users/{user_id}/read")
+async def mark_user_messages_read_state(
+    user_id: str,
+    payload: ReadStatusRequest,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.BANK_MANAGER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if not ObjectId.is_valid(user_id):
+        raise HTTPException(status_code=404, detail="User not found")
+
+    await db.query_messages.update_many(
+        {
+            "user_id": ObjectId(user_id),
+            "manager_id": ObjectId(auth.user_id),
+            "sender_role": "USER"
+        },
+        {"$set": {"is_read_by_manager": bool(payload.read)}}
+    )
+    return {"message": "Updated"}
 

@@ -1,4 +1,5 @@
 from datetime import datetime
+import secrets
 from typing import Optional
 
 from app.repositories.user_repository import UserRepository
@@ -13,12 +14,63 @@ from app.schemas.user_delete import DeleteDecision
 
 
 class BankManagerService:
+    STATE_IFSC_SUFFIX = {
+        "Andhra Pradesh": "000001",
+        "Arunachal Pradesh": "000002",
+        "Assam": "000003",
+        "Bihar": "000004",
+        "Chhattisgarh": "000005",
+        "Goa": "000006",
+        "Gujarat": "000007",
+        "Haryana": "000008",
+        "Himachal Pradesh": "000009",
+        "Jharkhand": "000010",
+        "Karnataka": "000011",
+        "Kerala": "000012",
+        "Madhya Pradesh": "000013",
+        "Maharashtra": "000014",
+        "Manipur": "000015",
+        "Meghalaya": "000016",
+        "Mizoram": "000017",
+        "Nagaland": "000018",
+        "Odisha": "000019",
+        "Punjab": "000020",
+        "Rajasthan": "000021",
+        "Sikkim": "000022",
+        "Tamil Nadu": "000023",
+        "Telangana": "000024",
+        "Tripura": "000025",
+        "Uttar Pradesh": "000026",
+        "Uttarakhand": "000027",
+        "West Bengal": "000028",
+    }
+
     def __init__(self):
         self.user_repo = UserRepository()
         self.loan_repo = LoanApplicationRepository()
         self.active_loan_repo = LoanRepository()
         self.audit_repo = AuditLogRepository()
-        self.account_repo = AccountRepository()  # ✅ FIXED
+        self.account_repo = AccountRepository()
+
+    def _get_ifsc_for_state(self, state: str) -> str:
+        normalized = (state or "").strip()
+        suffix = self.STATE_IFSC_SUFFIX.get(normalized)
+        if not suffix:
+            raise ValueError("Invalid or unsupported state for IFSC generation")
+        return f"MONI0{suffix}"
+
+    async def _generate_unique_account_number(self) -> str:
+        for _ in range(20):
+            candidate = "".join(secrets.choice("0123456789") for _ in range(12))
+            existing = await self.account_repo.find_by_account_number(candidate)
+            if not existing:
+                pending = await self.user_repo.collection.find_one(
+                    {"pending_account.account_number": candidate},
+                    {"_id": 1}
+                )
+                if not pending:
+                    return candidate
+        raise ValueError("Unable to generate unique account number. Try again.")
 
     # ========================
     # USER APPROVAL / REJECTION
@@ -28,7 +80,9 @@ class BankManagerService:
         manager_id: str,
         user_id: str,
         decision: UserDecision,
-        reason: Optional[str]
+        reason: Optional[str],
+        account_number: Optional[str] = None,
+        ifsc_code: Optional[str] = None
     ):
         user = await self.user_repo.find_by_id(user_id)
         if not user:
@@ -49,16 +103,53 @@ class BankManagerService:
             else UserApprovalStatus.REJECTED
         )
 
+        if decision == UserDecision.APPROVE:
+            draft = user.get("kyc_review_draft")
+            if draft:
+                update_data = {
+                    "aadhaar": draft.get("aadhaar") or user.get("aadhaar"),
+                    "pan": draft.get("pan") or user.get("pan"),
+                    "dob": draft.get("dob") or user.get("dob"),
+                    "gender": draft.get("gender") or user.get("gender"),
+                    "occupation": draft.get("occupation") or user.get("occupation"),
+                    "address": draft.get("address") or user.get("address"),
+                    "updated_at": datetime.utcnow(),
+                }
+                await self.user_repo.update_kyc(user_id, update_data)
+                await self.user_repo.collection.update_one(
+                    {"_id": user["_id"]},
+                    {"$unset": {"kyc_review_draft": "", "kyc_review_draft_updated_at": "", "kyc_review_draft_by": ""}}
+                )
+
+            pending_account = user.get("pending_account") or {}
+            acc_number = account_number or pending_account.get("account_number")
+            ifsc = ifsc_code or pending_account.get("ifsc_code")
+            if not acc_number or not ifsc:
+                raise ValueError("Account details not generated")
+            if not acc_number.isdigit() or len(acc_number) != 12:
+                raise ValueError("Invalid account number")
+            if not (ifsc.startswith("MONI0") and len(ifsc) == 11):
+                raise ValueError("Invalid IFSC code")
+
+            existing = await self.account_repo.find_by_account_number(acc_number)
+            if existing and str(existing.get("user_id")) != str(user["_id"]):
+                raise ValueError("Account number already assigned")
+
         await self.user_repo.update_approval_status(
             user_id=user_id,
             approval_status=approval_status,
             approved_by_manager_id=manager_id
         )
 
-        # ✅ CREATE ACCOUNT ON APPROVAL
         if decision == UserDecision.APPROVE:
             if not await self.account_repo.exists(user_id):
-                await self.account_repo.create_account(user_id)
+                await self.account_repo.create_account(user_id, acc_number, ifsc)
+            else:
+                await self.account_repo.update_account_details(user_id, acc_number, ifsc)
+            await self.user_repo.collection.update_one(
+                {"_id": user["_id"]},
+                {"$unset": {"pending_account": ""}}
+            )
 
         await self.audit_repo.create({
             "actor_id": manager_id,
@@ -71,7 +162,7 @@ class BankManagerService:
         })
 
     # ========================
-    # LIST USERS  ✅ FIXED
+    # LIST USERS
     # ========================
     async def list_users(
         self,
@@ -154,6 +245,8 @@ class BankManagerService:
                 "occupation": user.get("occupation"),
                 "address": user.get("address")
             },
+            "kyc_draft": user.get("kyc_review_draft"),
+            "pending_account": user.get("pending_account"),
             "approval_status": user.get("approval_status"),
             "approved_by_manager_id": (
                 str(user.get("approved_by_manager_id"))
@@ -161,6 +254,58 @@ class BankManagerService:
             ),
             "created_at": user.get("created_at").isoformat()
         }
+
+    async def save_kyc_draft(self, manager_id: str, user_id: str, draft: dict):
+        user = await self.user_repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        if user.get("kyc_status") != KYCStatus.COMPLETED:
+            raise ValueError("KYC not completed")
+
+        if user.get("approval_status") != UserApprovalStatus.PENDING:
+            raise ValueError("User already processed")
+
+        await self.user_repo.collection.update_one(
+            {"_id": user["_id"]},
+            {"$set": {
+                "kyc_review_draft": draft,
+                "kyc_review_draft_updated_at": datetime.utcnow(),
+                "kyc_review_draft_by": manager_id
+            }}
+        )
+
+    async def generate_account_details(self, manager_id: str, user_id: str):
+        user = await self.user_repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        if user.get("kyc_status") != KYCStatus.COMPLETED:
+            raise ValueError("KYC not completed")
+
+        if user.get("approval_status") != UserApprovalStatus.PENDING:
+            raise ValueError("User already processed")
+
+        draft = user.get("kyc_review_draft") or {}
+        state = (draft.get("address") or {}).get("state") or (user.get("address") or {}).get("state")
+        if not state:
+            raise ValueError("State is required for IFSC generation")
+
+        ifsc = self._get_ifsc_for_state(state)
+        account_number = await self._generate_unique_account_number()
+
+        pending = {
+            "account_number": account_number,
+            "ifsc_code": ifsc,
+            "generated_at": datetime.utcnow(),
+            "generated_by": manager_id,
+            "state": state
+        }
+        await self.user_repo.collection.update_one(
+            {"_id": user["_id"]},
+            {"$set": {"pending_account": pending}}
+        )
+        return pending
 
     # ========================
     # DIRECT USER DELETION
@@ -204,7 +349,7 @@ class BankManagerService:
         })
 
     # ========================
-    # ADMIN → MANAGER DELETION ESCALATION
+    # ADMIN -> MANAGER DELETION ESCALATION
     # ========================
     async def handle_user_deletion_escalation(
         self,

@@ -10,6 +10,8 @@ class Account(BaseModel):
 
     user_id: PyObjectId
     balance: float = Field(..., ge=0)
+    account_number: Optional[str] = None
+    ifsc_code: Optional[str] = None
 
     created_at: datetime
     updated_at: datetime

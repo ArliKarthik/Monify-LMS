@@ -8,10 +8,12 @@ class AccountRepository:
     def __init__(self):
         self.collection = db.accounts
 
-    async def create_account(self, user_id: str):
+    async def create_account(self, user_id: str, account_number: str | None = None, ifsc_code: str | None = None):
         doc = {
             "user_id": ObjectId(user_id),
             "balance": 0.0,
+            "account_number": account_number,
+            "ifsc_code": ifsc_code,
             "created_at": datetime.utcnow(),
             "updated_at": datetime.utcnow()
         }
@@ -70,3 +72,18 @@ class AccountRepository:
             {"_id": 1}
         )
         return doc is not None
+
+    async def find_by_account_number(self, account_number: str):
+        return await self.collection.find_one({"account_number": account_number})
+
+    async def update_account_details(self, user_id: str, account_number: str, ifsc_code: str):
+        return await self.collection.update_one(
+            {"user_id": ObjectId(user_id)},
+            {
+                "$set": {
+                    "account_number": account_number,
+                    "ifsc_code": ifsc_code,
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )

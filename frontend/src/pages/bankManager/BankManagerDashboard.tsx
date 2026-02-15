@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BankManagerService } from "../../services/bankManager.service";
+import { useNavigate } from "react-router-dom";
+import { BankManagerService, type AccountDetails, type ManagerProfile } from "../../services/bankManager.service";
+import { AuthService } from "../../services/auth.service";
+import monifyLogo from "../../assets/monify-logo.png";
 import { useToast } from "../../context/ToastContext";
+import Footer from "../../components/common/Footer";
+import { QueryService, type ManagerNotificationItem, type QueryMessage } from "../../services/query.service";
 
 type ApprovalStatus = "PENDING" | "APPROVED" | "REJECTED" | "DELETED";
 type KYCStatus = "PENDING" | "COMPLETED";
@@ -46,6 +51,25 @@ type KYCDetails = {
   approval_status?: ApprovalStatus;
   approved_by_manager_id?: string | null;
   created_at?: string;
+  kyc_draft?: {
+    aadhaar?: string;
+    pan?: string;
+    dob?: string;
+    gender?: string;
+    occupation?: string;
+    address?: {
+      line1?: string;
+      city?: string;
+      state?: string;
+      pincode?: string;
+    };
+  };
+  pending_account?: {
+    account_number?: string;
+    ifsc_code?: string;
+    generated_at?: string;
+    state?: string;
+  };
   kyc?: {
     aadhaar?: string;
     pan?: string;
@@ -58,6 +82,20 @@ type KYCDetails = {
       state?: string;
       pincode?: string;
     };
+  };
+};
+
+type KycDraftForm = {
+  aadhaar: string;
+  pan: string;
+  dob: string;
+  gender: string;
+  occupation: string;
+  address: {
+    line1: string;
+    city: string;
+    state: string;
+    pincode: string;
   };
 };
 
@@ -92,6 +130,42 @@ const formatAddress = (address?: {
     .filter(Boolean)
     .join(", ");
 };
+
+const toDateInputValue = (value?: string) => {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const buildDraft = (source?: {
+  aadhaar?: string;
+  pan?: string;
+  dob?: string;
+  gender?: string;
+  occupation?: string;
+  address?: {
+    line1?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  };
+}): KycDraftForm => ({
+  aadhaar: source?.aadhaar || "",
+  pan: source?.pan || "",
+  dob: toDateInputValue(source?.dob),
+  gender: source?.gender || "",
+  occupation: source?.occupation || "",
+  address: {
+    line1: source?.address?.line1 || "",
+    city: source?.address?.city || "",
+    state: source?.address?.state || "",
+    pincode: source?.address?.pincode || "",
+  },
+});
 
 const approvalBadgeClass = (status?: ApprovalStatus) => {
   switch (status) {
@@ -129,6 +203,33 @@ const BankManagerDashboard = () => {
   const [details, setDetails] = useState<UserDetails | null>(null);
   const [kycDetails, setKycDetails] = useState<KYCDetails | null>(null);
   const [modalLoading, setModalLoading] = useState(false);
+
+  const [managerProfile, setManagerProfile] = useState<ManagerProfile | null>(null);
+  const [notificationOpen, setNotificationOpen] = useState(false);
+  const [notifications, setNotifications] = useState<ManagerNotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationLoading, setNotificationLoading] = useState(false);
+  const [chatUserId, setChatUserId] = useState<string | null>(null);
+  const [chatMessages, setChatMessages] = useState<QueryMessage[]>([]);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatText, setChatText] = useState("");
+  const [chatSending, setChatSending] = useState(false);
+
+  const [kycDraft, setKycDraft] = useState<KycDraftForm | null>(null);
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [draftSaving, setDraftSaving] = useState(false);
+
+  const [docPreviewOpen, setDocPreviewOpen] = useState(false);
+  const [docPreviewUrl, setDocPreviewUrl] = useState<string | null>(null);
+  const [docPreviewType, setDocPreviewType] = useState<string | null>(null);
+  const [docPreviewName, setDocPreviewName] = useState<string | null>(null);
+  const [docPreviewLoading, setDocPreviewLoading] = useState(false);
+  const [docPreviewError, setDocPreviewError] = useState<string | null>(null);
+
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [accountDetails, setAccountDetails] = useState<AccountDetails | null>(null);
+  const [accountGenerating, setAccountGenerating] = useState(false);
+  const [approvalConfirmed, setApprovalConfirmed] = useState(false);
 
   const [decisionOpen, setDecisionOpen] = useState(false);
   const [decisionApproved, setDecisionApproved] = useState(true);
@@ -190,9 +291,75 @@ const BankManagerDashboard = () => {
     }
   }, [filters]);
 
+  const refreshNotifications = useCallback(async () => {
+    try {
+      setNotificationLoading(true);
+      const data = await QueryService.listManagerNotifications();
+      setNotifications(Array.isArray(data.items) ? data.items : []);
+      setUnreadCount(typeof data.total_unread === "number" ? data.total_unread : 0);
+    } catch (err) {
+      setNotifications([]);
+      setUnreadCount(0);
+    } finally {
+      setNotificationLoading(false);
+    }
+  }, []);
+
+  const refreshChatMessages = useCallback(async (userId: string) => {
+    try {
+      setChatLoading(true);
+      const msgs = await QueryService.listMessagesForUser(userId);
+      setChatMessages(Array.isArray(msgs) ? msgs : []);
+    } catch (err: any) {
+      toast.push({ type: "error", message: err?.response?.data?.detail || "Failed to load messages" });
+      setChatMessages([]);
+    } finally {
+      setChatLoading(false);
+    }
+  }, [toast]);
+
   useEffect(() => {
     fetchUsers(true);
   }, [fetchUsers]);
+
+  useEffect(() => {
+    BankManagerService.getManagerProfile()
+      .then((profile) => setManagerProfile(profile))
+      .catch(() => setManagerProfile(null));
+  }, []);
+
+  useEffect(() => {
+    refreshNotifications();
+    const t = window.setInterval(() => void refreshNotifications(), 5000);
+    return () => window.clearInterval(t);
+  }, [refreshNotifications]);
+
+  useEffect(() => {
+    if (!selectedUserId) {
+      setKycDraft(null);
+      setDraftDirty(false);
+      setAccountDetails(null);
+      setApprovalConfirmed(false);
+      return;
+    }
+    const source = kycDetails?.kyc_draft || kycDetails?.kyc || details || undefined;
+    setKycDraft(buildDraft(source as any));
+    setDraftDirty(false);
+    setAccountDetails(kycDetails?.pending_account ? {
+      account_number: kycDetails.pending_account.account_number || "",
+      ifsc_code: kycDetails.pending_account.ifsc_code || "",
+      generated_at: kycDetails.pending_account.generated_at,
+      state: kycDetails.pending_account.state,
+    } : null);
+    setApprovalConfirmed(false);
+  }, [selectedUserId, kycDetails, details]);
+
+  useEffect(() => {
+    if (!docPreviewOpen && docPreviewUrl) {
+      URL.revokeObjectURL(docPreviewUrl);
+      setDocPreviewUrl(null);
+    }
+  }, [docPreviewOpen, docPreviewUrl]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -214,6 +381,11 @@ const BankManagerDashboard = () => {
     setSelectedUserId(userId);
     setDetails(null);
     setKycDetails(null);
+    setDocPreviewOpen(false);
+    setDocPreviewError(null);
+    setApprovalOpen(false);
+    setApprovalConfirmed(false);
+    setAccountDetails(null);
 
     try {
       setModalLoading(true);
@@ -236,6 +408,13 @@ const BankManagerDashboard = () => {
     setSelectedUserId(null);
     setDetails(null);
     setKycDetails(null);
+    setKycDraft(null);
+    setDraftDirty(false);
+    setAccountDetails(null);
+    setApprovalConfirmed(false);
+    setApprovalOpen(false);
+    setDocPreviewOpen(false);
+    setDocPreviewError(null);
     setDecisionOpen(false);
     setDeleteOpen(false);
     setDecisionReason("");
@@ -251,11 +430,20 @@ const BankManagerDashboard = () => {
       return;
     }
 
+    if (decisionApproved) {
+      if (!accountDetails?.account_number || !accountDetails?.ifsc_code) {
+        toast.push({ type: 'error', message: 'Generate account number and IFSC before approval' });
+        return;
+      }
+    }
+
     try {
       setModalLoading(true);
       await BankManagerService.approveOrRejectUser(selectedUserId, {
         approved: decisionApproved,
         remarks: decisionReason.trim() || undefined,
+        account_number: decisionApproved ? accountDetails?.account_number : undefined,
+        ifsc_code: decisionApproved ? accountDetails?.ifsc_code : undefined,
       });
 
       setDecisionOpen(false);
@@ -318,6 +506,86 @@ const BankManagerDashboard = () => {
     }
   };
 
+  const saveDraft = async () => {
+    if (!selectedUserId || !kycDraft) return;
+    const aadhaarDigits = kycDraft.aadhaar.replace(/\D/g, "");
+    if (aadhaarDigits.length !== 12) {
+      toast.push({ type: "error", message: "Aadhaar must be 12 digits" });
+      return;
+    }
+    if (!kycDraft.pan || !kycDraft.dob || !kycDraft.gender || !kycDraft.occupation) {
+      toast.push({ type: "error", message: "Complete all KYC fields before saving draft" });
+      return;
+    }
+    if (!kycDraft.address.line1 || !kycDraft.address.city || !kycDraft.address.state || !kycDraft.address.pincode) {
+      toast.push({ type: "error", message: "Complete address fields before saving draft" });
+      return;
+    }
+    try {
+      setDraftSaving(true);
+      await BankManagerService.saveKycDraft(selectedUserId, {
+        ...kycDraft,
+        aadhaar: aadhaarDigits,
+      });
+      toast.push({ type: "success", message: "KYC draft saved" });
+      setDraftDirty(false);
+      await openDetails(selectedUserId);
+    } catch (err: any) {
+      toast.push({ type: "error", message: err?.response?.data?.detail || "Failed to save draft" });
+    } finally {
+      setDraftSaving(false);
+    }
+  };
+
+  const openDocumentPreview = async () => {
+    if (!selectedUserId) return;
+    try {
+      setDocPreviewLoading(true);
+      setDocPreviewError(null);
+      const docs = await BankManagerService.listUserDocuments(selectedUserId, "AADHAAR");
+      const doc = docs[0];
+      if (!doc?.document_id) {
+        setDocPreviewError("No Aadhaar document found");
+        return;
+      }
+      const blob = await BankManagerService.fetchDocumentBlob(doc.document_id);
+      const url = URL.createObjectURL(blob);
+      setDocPreviewUrl(url);
+      setDocPreviewType(doc.content_type || blob.type || "");
+      setDocPreviewName(doc.original_name || "Aadhaar Document");
+      setDocPreviewOpen(true);
+    } catch (err: any) {
+      setDocPreviewError(err?.response?.data?.detail || "Failed to load document");
+    } finally {
+      setDocPreviewLoading(false);
+    }
+  };
+
+  const generateAccount = async () => {
+    if (!selectedUserId) return;
+    try {
+      setAccountGenerating(true);
+      const details = await BankManagerService.generateAccountDetails(selectedUserId);
+      setAccountDetails(details);
+    } catch (err: any) {
+      toast.push({ type: "error", message: err?.response?.data?.detail || "Failed to generate account details" });
+    } finally {
+      setAccountGenerating(false);
+    }
+  };
+
+  const confirmAccountDetails = () => {
+    if (!accountDetails?.account_number || !accountDetails?.ifsc_code) {
+      toast.push({ type: "error", message: "Generate account details first" });
+      return;
+    }
+    setApprovalOpen(false);
+    setApprovalConfirmed(true);
+    setDecisionApproved(true);
+    setDecisionReason("");
+    setDecisionOpen(true);
+  };
+
   const handleRefresh = async () => {
     await fetchUsers();
     if (selectedUserId) {
@@ -336,6 +604,30 @@ const BankManagerDashboard = () => {
 
   return (
     <div className="min-h-screen bg-gray-100">
+      <header className="border-b bg-white">
+        <div className="mx-auto flex w-full max-w-[1280px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <div className="flex items-center">
+            <img src={monifyLogo} alt="Monify" className="h-8 w-auto" />
+          </div>
+          <nav className="flex items-center gap-6 text-sm text-gray-800">
+            <button
+              type="button"
+              onClick={() => setNotificationOpen((prev) => !prev)}
+              className="relative font-semibold text-gray-700 hover:text-green-700"
+            >
+              Notifications
+              {unreadCount > 0 && (
+                <span className="ml-2 inline-flex min-w-[20px] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-semibold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+            <button type="button" onClick={handleLogout} className="font-semibold text-red-600 hover:text-red-700">
+              Logout
+            </button>
+          </nav>
+        </div>
+      </header>
 
       <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-4 flex items-center justify-between">
@@ -544,6 +836,189 @@ const BankManagerDashboard = () => {
         </div>
       </main>
 
+      {notificationOpen && (
+        <div className="fixed inset-0 z-40">
+          <div
+            className="absolute inset-0 bg-black/30"
+            onClick={() => setNotificationOpen(false)}
+          />
+          <div className="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b px-4 py-3">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Notifications</h2>
+                <p className="text-xs text-gray-500">Unread: {unreadCount}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotificationOpen(false)}
+                className="rounded-md px-2 py-1 text-gray-500 hover:bg-gray-100"
+              >
+                x
+              </button>
+            </div>
+
+            <div className="h-full overflow-y-auto p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-800">Messages</h3>
+                <button
+                  type="button"
+                  onClick={() => void refreshNotifications()}
+                  className="text-xs px-2 py-1 border rounded"
+                  disabled={notificationLoading}
+                >
+                  {notificationLoading ? "Refreshing..." : "Refresh"}
+                </button>
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="text-sm text-gray-500">No unread messages.</div>
+              ) : (
+                <div className="space-y-2">
+                  {notifications.map((n) => (
+                    <div key={n.user_id} className="rounded border p-3">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <div className="text-sm font-semibold text-gray-900">{n.name || n.user_id}</div>
+                          <div className="text-xs text-gray-500">{n.phone || "-"}</div>
+                        </div>
+                        <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-semibold text-white">
+                          {n.unread_count}
+                        </span>
+                      </div>
+                      <div className="mt-2 text-xs text-gray-600">
+                        {n.last_message || "No message preview"}
+                      </div>
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setChatUserId(n.user_id);
+                            void refreshChatMessages(n.user_id);
+                          }}
+                          className="rounded border px-2 py-1 text-xs"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await QueryService.markUserMessagesRead(n.user_id, true);
+                            await refreshNotifications();
+                          }}
+                          className="rounded border px-2 py-1 text-xs"
+                        >
+                          Mark Read
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await QueryService.markUserMessagesRead(n.user_id, false);
+                            await refreshNotifications();
+                          }}
+                          className="rounded border px-2 py-1 text-xs"
+                        >
+                          Mark Unread
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="rounded border p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-900">Chat</h4>
+                    <div className="text-xs text-gray-500">
+                      {chatUserId ? `User: ${chatUserId}` : "Select a message to chat"}
+                    </div>
+                  </div>
+                  {chatUserId && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await QueryService.markUserMessagesRead(chatUserId, true);
+                          await refreshNotifications();
+                        }}
+                        className="rounded border px-2 py-1 text-xs"
+                      >
+                        Mark Read
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await QueryService.markUserMessagesRead(chatUserId, false);
+                          await refreshNotifications();
+                        }}
+                        className="rounded border px-2 py-1 text-xs"
+                      >
+                        Mark Unread
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-3 h-[40vh] overflow-auto rounded border bg-gray-50 p-2">
+                  {chatLoading ? (
+                    <div className="text-sm text-gray-500">Loading messages...</div>
+                  ) : chatMessages.length === 0 ? (
+                    <div className="text-sm text-gray-500">No messages yet.</div>
+                  ) : (
+                    <div className="space-y-2">
+                      {chatMessages.map((m, idx) => (
+                        <div key={m._id || `${m.created_at}-${idx}`} className={`flex ${m.sender_role === "BANK_MANAGER" ? "justify-end" : "justify-start"}`}>
+                          <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs shadow ${m.sender_role === "BANK_MANAGER" ? "bg-green-600 text-white" : "bg-white border text-gray-900"}`}>
+                            <div>{m.message}</div>
+                            <div className="text-[10px] opacity-75 mt-1">
+                              {m.created_at ? new Date(m.created_at).toLocaleString("en-IN") : ""}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-3 flex gap-2">
+                  <input
+                    value={chatText}
+                    onChange={(e) => setChatText(e.target.value)}
+                    placeholder="Type reply..."
+                    className="flex-1 border rounded-lg px-3 py-2 text-sm"
+                    disabled={!chatUserId || chatSending}
+                  />
+                  <button
+                    type="button"
+                    disabled={!chatUserId || chatSending}
+                    onClick={async () => {
+                      const msg = chatText.trim();
+                      if (!chatUserId || !msg) return;
+                      setChatSending(true);
+                      try {
+                        await QueryService.replyToUser(chatUserId, msg);
+                        setChatText("");
+                        await refreshChatMessages(chatUserId);
+                        await refreshNotifications();
+                      } catch (e: any) {
+                        toast.push({ type: "error", message: e?.response?.data?.detail || "Failed to send" });
+                      } finally {
+                        setChatSending(false);
+                      }
+                    }}
+                    className="px-4 py-2 bg-green-600 text-white rounded-lg disabled:opacity-50"
+                  >
+                    Send
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Footer />
+
       {selectedUserId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white shadow-xl">
@@ -558,7 +1033,42 @@ const BankManagerDashboard = () => {
               </button>
             </div>
 
-            {modalLoading && !details ? (
+            {docPreviewOpen ? (
+              <div className="space-y-4 p-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-gray-800">Aadhaar Document Preview</h3>
+                  <button
+                    type="button"
+                    onClick={() => setDocPreviewOpen(false)}
+                    className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                  >
+                    Back
+                  </button>
+                </div>
+                <div className="rounded-md border bg-gray-50 p-2">
+                  {docPreviewUrl ? (
+                    docPreviewType?.startsWith("image/") ? (
+                      <img
+                        src={docPreviewUrl}
+                        alt={docPreviewName || "Aadhaar Document"}
+                        className="mx-auto max-h-[70vh] w-auto object-contain"
+                      />
+                    ) : (
+                      <iframe
+                        title="Aadhaar Document"
+                        src={docPreviewUrl}
+                        className="h-[70vh] w-full"
+                      />
+                    )
+                  ) : (
+                    <div className="p-6 text-sm text-gray-500">Document unavailable.</div>
+                  )}
+                </div>
+                <p className="text-xs text-gray-500">
+                  View-only preview. Downloading or editing is disabled in the UI.
+                </p>
+              </div>
+            ) : modalLoading && !details ? (
               <div className="p-6 text-sm text-gray-500">Loading details...</div>
             ) : (
               <div className="space-y-5 p-5">
@@ -590,13 +1100,162 @@ const BankManagerDashboard = () => {
                 <div className="rounded-md border bg-gray-50 p-4">
                   <p className="text-sm font-semibold text-gray-800">KYC Details</p>
                   {kycDetails ? (
-                    <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
-                      <p><span className="text-gray-500">Aadhaar:</span> {kycDetails.kyc?.aadhaar || details?.aadhaar || "-"}</p>
-                      <p><span className="text-gray-500">PAN:</span> {kycDetails.kyc?.pan || details?.pan || "-"}</p>
-                      <p><span className="text-gray-500">DOB:</span> {formatDate(kycDetails.kyc?.dob || details?.dob)}</p>
-                      <p><span className="text-gray-500">Gender:</span> {kycDetails.kyc?.gender || details?.gender || "-"}</p>
-                      <p><span className="text-gray-500">Occupation:</span> {kycDetails.kyc?.occupation || details?.occupation || "-"}</p>
-                      <p><span className="text-gray-500">Address:</span> {formatAddress(kycDetails.kyc?.address || details?.address)}</p>
+                    <div className="mt-3 space-y-4">
+                      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                        <div>
+                          <label className="text-xs text-gray-500">Aadhaar</label>
+                          <input
+                            value={kycDraft?.aadhaar || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({ ...prev, aadhaar: e.target.value }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">PAN</label>
+                          <input
+                            value={kycDraft?.pan || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({ ...prev, pan: e.target.value }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">DOB</label>
+                          <input
+                            type="date"
+                            value={kycDraft?.dob || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({ ...prev, dob: e.target.value }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Gender</label>
+                          <select
+                            value={kycDraft?.gender || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({ ...prev, gender: e.target.value }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          >
+                            <option value="">Select</option>
+                            <option value="MALE">Male</option>
+                            <option value="FEMALE">Female</option>
+                            <option value="OTHER">Other</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Occupation</label>
+                          <input
+                            value={kycDraft?.occupation || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({ ...prev, occupation: e.target.value }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Address Line 1</label>
+                          <input
+                            value={kycDraft?.address.line1 || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({
+                                ...prev,
+                                address: { ...prev.address, line1: e.target.value },
+                              }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">City</label>
+                          <input
+                            value={kycDraft?.address.city || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({
+                                ...prev,
+                                address: { ...prev.address, city: e.target.value },
+                              }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">State</label>
+                          <input
+                            value={kycDraft?.address.state || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({
+                                ...prev,
+                                address: { ...prev.address, state: e.target.value },
+                              }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">Pincode</label>
+                          <input
+                            value={kycDraft?.address.pincode || ""}
+                            onChange={(e) => {
+                              setKycDraft((prev) => prev ? ({
+                                ...prev,
+                                address: { ...prev.address, pincode: e.target.value },
+                              }) : prev);
+                              setDraftDirty(true);
+                            }}
+                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={openDocumentPreview}
+                          className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                          disabled={docPreviewLoading}
+                        >
+                          {docPreviewLoading ? "Loading..." : "View Document"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={saveDraft}
+                          className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                          disabled={!draftDirty || draftSaving}
+                        >
+                          {draftSaving ? "Saving..." : "Save Draft"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const source = kycDetails?.kyc_draft || kycDetails?.kyc || details || undefined;
+                            setKycDraft(buildDraft(source as any));
+                            setDraftDirty(false);
+                          }}
+                          className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100"
+                        >
+                          Discard Changes
+                        </button>
+                        {draftDirty && (
+                          <span className="text-xs text-amber-700">Unsaved changes</span>
+                        )}
+                        {docPreviewError && (
+                          <span className="text-xs text-rose-600">{docPreviewError}</span>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <p className="mt-2 text-sm text-gray-500">KYC details unavailable or not completed.</p>
@@ -611,14 +1270,12 @@ const BankManagerDashboard = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            setDecisionApproved(true);
-                            setDecisionReason("");
-                            setDecisionOpen(true);
+                            setApprovalOpen(true);
                           }}
                           className="rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
                           disabled={modalLoading}
                         >
-                          Approve User
+                          Approve KYC
                         </button>
                         <button
                           type="button"
@@ -679,7 +1336,70 @@ const BankManagerDashboard = () => {
                       <p className="text-sm text-gray-500">No actions available for this user.</p>
                     )}
                   </div>
+                  {approvalConfirmed && accountDetails && (
+                    <p className="mt-2 text-xs text-green-700">
+                      Account details confirmed. Proceed to final approval.
+                    </p>
+                  )}
                 </div>
+
+                {approvalOpen && (
+                  <div className="rounded-md border border-green-200 bg-green-50 p-4">
+                    <p className="text-sm font-semibold text-green-900">Approve KYC - Account Details</p>
+                    <div className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                      <div>
+                        <label className="text-xs text-gray-600">Bank Manager</label>
+                        <input
+                          value={managerProfile?.name || "Bank Manager"}
+                          readOnly
+                          className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs text-gray-600">Account Number</label>
+                        <input
+                          value={accountDetails?.account_number || ""}
+                          readOnly
+                          className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs text-gray-600">IFSC Code</label>
+                        <input
+                          value={accountDetails?.ifsc_code || ""}
+                          readOnly
+                          className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
+                        />
+                      </div>
+                      <div className="flex items-end">
+                        <button
+                          type="button"
+                          onClick={generateAccount}
+                          className="w-full rounded-md bg-green-700 px-3 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50"
+                          disabled={accountGenerating}
+                        >
+                          {accountGenerating ? "Generating..." : "Generate Account Number"}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={confirmAccountDetails}
+                        className="rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setApprovalOpen(false)}
+                        className="rounded-md border border-green-300 bg-white px-3 py-2 text-sm font-medium text-green-700"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {decisionOpen && (
                   <div className="rounded-md border border-blue-200 bg-blue-50 p-4">
