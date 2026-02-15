@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, date
 import secrets
 from typing import Optional
 
@@ -263,13 +263,18 @@ class BankManagerService:
         if user.get("kyc_status") != KYCStatus.COMPLETED:
             raise ValueError("KYC not completed")
 
-        if user.get("approval_status") != UserApprovalStatus.PENDING:
-            raise ValueError("User already processed")
+        # if user.get("approval_status") != UserApprovalStatus.PENDING:
+        #     raise ValueError("User already processed")
+
+        draft_payload = dict(draft)
+        dob = draft_payload.get("dob")
+        if isinstance(dob, date) and not isinstance(dob, datetime):
+            draft_payload["dob"] = datetime.combine(dob, datetime.min.time())
 
         await self.user_repo.collection.update_one(
             {"_id": user["_id"]},
             {"$set": {
-                "kyc_review_draft": draft,
+                "kyc_review_draft": draft_payload,
                 "kyc_review_draft_updated_at": datetime.utcnow(),
                 "kyc_review_draft_by": manager_id
             }}
