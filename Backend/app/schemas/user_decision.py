@@ -9,3 +9,5 @@ class UserDecision(str, Enum):
 class UserApprovalDecisionRequest(BaseModel):
     decision: UserDecision
     reason: Optional[str]
+    account_number: Optional[str] = None
+    ifsc_code: Optional[str] = None
