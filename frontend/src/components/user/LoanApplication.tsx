@@ -1,0 +1,440 @@
+import { useState, useEffect } from "react";
+import ApplyLoanForm from "../../components/user/loan/ApplyLoanForm";
+import type { User } from "../../types/user";
+import { UserService } from "../../services/user.service";
+import { RepaymentService } from "../../services/repayment.service";
+import type { RepaymentSummary, RepaymentRow } from "../../services/repayment.service";
+import { useToast } from "../../context/ToastContext";
+import PinPromptModal from "../../components/user/PinPromptModal";
+
+type LoanRow = {
+  loan_id: string;
+  loan_type?: string;
+  loan_amount?: number;
+  tenure_months?: number;
+  status?: string;
+  system_decision?: string;
+  interest_rate?: number | null;
+  emi_preview?: number | null;
+  active_loan_id?: string | null;
+  disbursed?: boolean;
+  disbursed_at?: string | null;
+  applied_at?: string;
+};
+
+interface LoanApplicationProps {
+  user: User;
+}
+
+const LoanApplication = ({ user }: LoanApplicationProps) => {
+  const [showApplyLoan, setShowApplyLoan] = useState(false);
+  const [showLoanStatus, setShowLoanStatus] = useState(false);
+  const [showRepayments, setShowRepayments] = useState(false);
+  const [loans, setLoans] = useState<LoanRow[]>([]);
+  const [repaymentLoading, setRepaymentLoading] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [pinModalTitle, setPinModalTitle] = useState("Verify DigiPIN");
+  const [pinModalConfirmLabel, setPinModalConfirmLabel] = useState("Confirm");
+  const [pendingRepaymentAction, setPendingRepaymentAction] = useState<null | "EMI" | "INTEREST" | "FULL">(null);
+  const [repayment, setRepayment] = useState<null | {
+    loanApplicationId: string;
+    activeLoanId: string;
+    totalEmis: number;
+    paidEmis: number;
+    pendingEmis: number;
+    outstandingAmount: number;
+    interestDueNow: number;
+    emis: Array<{
+      id: string;
+      emiNumber: number;
+      dueDate: string;
+      amount: number;
+      status: "PAID" | "PENDING";
+      paidAt?: string;
+    }>;
+  }>(null);
+  const [processing, setProcessing] = useState(false);
+
+  const toast = useToast();
+
+  useEffect(() => {
+    refreshLoans();
+  }, []);
+
+  const refreshLoans = async () => {
+    const data = await UserService.getLoan();
+    setLoans(Array.isArray(data) ? data : []);
+  };
+
+  const refreshRepayments = async (loanApplicationId: string) => {
+    setRepaymentLoading(true);
+    try {
+      const res: RepaymentSummary = await RepaymentService.getSummary(loanApplicationId);
+      setRepayment({
+        loanApplicationId: res.loan_application_id,
+        activeLoanId: res.active_loan_id,
+        totalEmis: res.total_emis,
+        paidEmis: res.paid_emis,
+        pendingEmis: res.pending_emis,
+        outstandingAmount: res.outstanding_amount,
+        interestDueNow: res.interest_due_now,
+        emis: (res.emis || []).map((e: RepaymentRow) => ({
+          id: e._id,
+          emiNumber: e.emi_number,
+          dueDate: e.due_date,
+          amount: e.emi_amount,
+          status: e.status,
+          paidAt: e.paid_at,
+        })),
+      });
+    } catch (e: unknown) {
+      const maybe = e as { response?: { data?: { detail?: string } } };
+      toast.push({
+        type: "error",
+        message: maybe?.response?.data?.detail || "Failed to fetch repayment summary",
+      });
+      setRepayment(null);
+    } finally {
+      setRepaymentLoading(false);
+    }
+  };
+
+  const handleRepaymentAction = async (pin: string) => {
+    if (!repayment || !pendingRepaymentAction) return;
+
+    setProcessing(true);
+    try {
+      const actionMap: Record<"EMI" | "INTEREST" | "FULL", () => Promise<void>> = {
+        EMI: async () => {
+          const nextEmi = repayment.emis.find((e) => e.status === "PENDING");
+          if (!nextEmi) {
+            toast.push({ type: "error", message: "No pending EMI found" });
+            return;
+          }
+          await RepaymentService.payEmi(repayment.loanApplicationId, pin);
+          toast.push({ type: "success", message: "EMI paid successfully" });
+        },
+        INTEREST: async () => {
+          await RepaymentService.payInterestOnly(repayment.loanApplicationId, pin);
+          toast.push({ type: "success", message: "Interest paid successfully" });
+        },
+        FULL: async () => {
+          await RepaymentService.payFull(repayment.loanApplicationId, pin);
+          toast.push({ type: "success", message: "Full amount paid successfully" });
+        },
+      };
+
+      await actionMap[pendingRepaymentAction]();
+      await refreshRepayments(repayment.loanApplicationId);
+      setPinModalOpen(false);
+      setPendingRepaymentAction(null);
+    } catch (e: unknown) {
+      const maybe = e as { response?: { data?: { detail?: string } } };
+      toast.push({
+        type: "error",
+        message: maybe?.response?.data?.detail || "Payment failed",
+      });
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const canApplyLoan = user.kycStatus === "COMPLETED" && user.accountStatus === "APPROVED";
+  const isMinorUser = Boolean(user.isMinor);
+  const canApplyLoanFinal = canApplyLoan && !isMinorUser;
+  const hasOpenLoan = loans.some(
+    (l) => l.status && !["CLOSED", "REJECTED"].includes(String(l.status).toUpperCase())
+  );
+  const activeLoanApp = loans.find((l) =>
+    ["APPROVED", "FINALIZED", "CLOSED", "PENDING", "MANUAL_REVIEW", "ESCALATED"].includes(
+      String(l.status || "").toUpperCase()
+    )
+  );
+  const hasRepayableLoan =
+    Boolean(activeLoanApp?.loan_id) &&
+    Boolean(activeLoanApp?.active_loan_id) &&
+    Boolean(activeLoanApp?.disbursed) &&
+    ["APPROVED", "FINALIZED", "CLOSED"].includes(String(activeLoanApp?.status || "").toUpperCase());
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-3">
+        <button
+          onClick={() => {
+            if (!canApplyLoanFinal) {
+              toast.push({
+                type: "error",
+                message: isMinorUser
+                  ? "Loan application is not allowed for users under 18."
+                  : "Loan application is available only after bank approval.",
+              });
+              return;
+            }
+            if (hasOpenLoan) {
+              toast.push({
+                type: "error",
+                message: "You already have a pending/active loan. Close it before applying again.",
+              });
+              return;
+            }
+            setShowApplyLoan((v) => !v);
+          }}
+          className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
+          disabled={hasOpenLoan || !canApplyLoanFinal}
+        >
+          {showApplyLoan ? "Close Apply Loan" : "Apply for Loan"}
+        </button>
+        <button
+          onClick={async () => {
+            await refreshLoans();
+            setShowLoanStatus((v) => !v);
+          }}
+          className="px-4 py-2 border rounded"
+        >
+          {showLoanStatus ? "Hide Loan Applications" : "View Loan Applications"}
+        </button>
+        <button
+          onClick={async () => {
+            if (!activeLoanApp?.loan_id) {
+              toast.push({ type: "error", message: "No loan found for repayment" });
+              return;
+            }
+            if (!hasRepayableLoan) {
+              toast.push({
+                type: "info",
+                message: "Repayment options are available after loan is approved and disbursed.",
+              });
+              setShowRepayments(true);
+              setRepayment(null);
+              return;
+            }
+
+            const next = !showRepayments;
+            setShowRepayments(next);
+            if (next) {
+              await refreshRepayments(activeLoanApp.loan_id);
+            }
+          }}
+          className="px-4 py-2 border rounded"
+          disabled={!loans.length}
+        >
+          {showRepayments ? "Hide Repayments" : "Hide Repayments"}
+        </button>
+      </div>
+
+      {hasOpenLoan && (
+        <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-3">
+          Existing loan found with non-closed status. You can apply for a new loan only after loan closure.
+        </div>
+      )}
+      {!canApplyLoanFinal && (
+        <div className="text-sm text-blue-700 bg-blue-50 border border-blue-200 rounded p-3">
+          {isMinorUser
+            ? "Loan application is blocked because user is under 18."
+            : "Complete KYC and wait for Bank Manager approval before applying for a loan."}
+        </div>
+      )}
+
+      {showApplyLoan && (
+        <ApplyLoanForm
+          user={user}
+          disabled={hasOpenLoan || !canApplyLoanFinal}
+          onApplied={async () => {
+            await refreshLoans();
+            setShowLoanStatus(true);
+          }}
+        />
+      )}
+
+      {showLoanStatus && (
+        <div className="border rounded p-4 bg-gray-50 space-y-3">
+          <h3 className="font-semibold text-gray-900">Loan Applications</h3>
+          {loans.length === 0 ? (
+            <div className="text-sm text-gray-500">No loan applications found.</div>
+          ) : (
+            <div className="overflow-x-auto border rounded bg-white">
+              <table className="w-full text-sm">
+                <thead className="bg-gray-100">
+                  <tr>
+                    <th className="px-3 py-2 text-left">Loan ID</th>
+                    <th className="px-3 py-2 text-left">Type</th>
+                    <th className="px-3 py-2 text-left">Amount</th>
+                    <th className="px-3 py-2 text-left">Tenure</th>
+                    <th className="px-3 py-2 text-left">Status</th>
+                    <th className="px-3 py-2 text-left">Decision</th>
+                    <th className="px-3 py-2 text-left">Interest Rate</th>
+                    <th className="px-3 py-2 text-left">Applied At</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loans.map((loan) => (
+                    <tr key={loan.loan_id} className="border-t">
+                      <td className="px-3 py-2">{loan.loan_id || "-"}</td>
+                      <td className="px-3 py-2">{loan.loan_type || "-"}</td>
+                      <td className="px-3 py-2">
+                        {loan.loan_amount ? `Rs. ${Number(loan.loan_amount).toLocaleString("en-IN")}` : "-"}
+                      </td>
+                      <td className="px-3 py-2">{loan.tenure_months ? `${loan.tenure_months} months` : "-"}</td>
+                      <td className="px-3 py-2">
+                        <span
+                          className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
+                            loan.status === "APPROVED"
+                              ? "bg-green-100 text-green-800"
+                              : loan.status === "REJECTED"
+                              ? "bg-red-100 text-red-800"
+                              : loan.status === "PENDING"
+                              ? "bg-yellow-100 text-yellow-800"
+                              : "bg-gray-100 text-gray-800"
+                          }`}
+                        >
+                          {loan.status || "-"}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">{loan.system_decision || "-"}</td>
+                      <td className="px-3 py-2">
+                        {loan.interest_rate ? `${Number(loan.interest_rate).toFixed(2)}%` : "-"}
+                      </td>
+                      <td className="px-3 py-2">
+                        {loan.applied_at ? new Date(loan.applied_at).toLocaleDateString("en-IN") : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {showRepayments && (
+        <div className="border rounded p-4 bg-gray-50 space-y-3">
+          {!hasRepayableLoan ? (
+            <div className="text-sm text-gray-700">
+              Repayment panel will appear here after the loan is approved and disbursed to your bank account.
+            </div>
+          ) : repaymentLoading ? (
+            <div className="text-sm text-gray-500">Loading repayment summary...</div>
+          ) : repayment ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                <div className="bg-white border rounded p-3">
+                  <div className="text-xs text-gray-500">Total EMIs</div>
+                  <div className="text-lg font-semibold">{repayment.totalEmis}</div>
+                </div>
+                <div className="bg-white border rounded p-3">
+                  <div className="text-xs text-gray-500">Paid EMIs</div>
+                  <div className="text-lg font-semibold">{repayment.paidEmis}</div>
+                </div>
+                <div className="bg-white border rounded p-3">
+                  <div className="text-xs text-gray-500">Pending EMIs</div>
+                  <div className="text-lg font-semibold">{repayment.pendingEmis}</div>
+                </div>
+                <div className="bg-white border rounded p-3">
+                  <div className="text-xs text-gray-500">Outstanding Amount</div>
+                  <div className="text-lg font-semibold">
+                    Rs. {Number(repayment.outstandingAmount).toLocaleString("en-IN")}
+                  </div>
+                </div>
+                <div className="bg-white border rounded p-3">
+                  <div className="text-xs text-gray-500">Interest Due Now</div>
+                  <div className="text-lg font-semibold">
+                    Rs. {Number(repayment.interestDueNow).toLocaleString("en-IN")}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={async () => {
+                    if (!repayment.loanApplicationId) return;
+                    setPendingRepaymentAction("EMI");
+                    setPinModalTitle("Pay EMI");
+                    setPinModalConfirmLabel("Pay EMI");
+                    setPinModalOpen(true);
+                  }}
+                  className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
+                  disabled={processing || repayment.pendingEmis <= 0}
+                >
+                  Pay EMI
+                </button>
+
+                <button
+                  onClick={async () => {
+                    if (!repayment.loanApplicationId) return;
+                    setPendingRepaymentAction("INTEREST");
+                    setPinModalTitle("Pay Interest Only");
+                    setPinModalConfirmLabel("Pay Interest");
+                    setPinModalOpen(true);
+                  }}
+                  className="px-4 py-2 border rounded disabled:opacity-50"
+                  disabled={processing || repayment.pendingEmis <= 0}
+                >
+                  Pay Interest Only
+                </button>
+
+                <button
+                  onClick={async () => {
+                    if (!repayment.loanApplicationId) return;
+                    setPendingRepaymentAction("FULL");
+                    setPinModalTitle("Pay Full Amount");
+                    setPinModalConfirmLabel("Pay Full");
+                    setPinModalOpen(true);
+                  }}
+                  className="px-4 py-2 border border-red-300 text-red-700 rounded disabled:opacity-50"
+                  disabled={processing || repayment.pendingEmis <= 0}
+                >
+                  Pay Full Amount
+                </button>
+              </div>
+
+              <div className="overflow-x-auto border rounded bg-white">
+                {repayment.emis.length === 0 ? (
+                  <div className="p-3 text-sm text-gray-500">No EMI schedule found.</div>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-100">
+                      <tr>
+                        <th className="px-3 py-2 text-left">EMI No</th>
+                        <th className="px-3 py-2 text-left">Due Date</th>
+                        <th className="px-3 py-2 text-left">Amount</th>
+                        <th className="px-3 py-2 text-left">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {repayment.emis.map((e) => (
+                        <tr key={e.id} className="border-t">
+                          <td className="px-3 py-2">{e.emiNumber}</td>
+                          <td className="px-3 py-2">
+                            {e.dueDate ? new Date(e.dueDate).toLocaleDateString("en-IN") : "-"}
+                          </td>
+                          <td className="px-3 py-2">Rs. {Number(e.amount).toLocaleString("en-IN")}</td>
+                          <td className="px-3 py-2">{e.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {pinModalOpen && (
+        <PinPromptModal
+          title={pinModalTitle}
+          confirmLabel={pinModalConfirmLabel}
+          isOpen={pinModalOpen}
+          onConfirm={handleRepaymentAction}
+          onClose={() => {
+            setPinModalOpen(false);
+            setPendingRepaymentAction(null);
+          }}
+          loading={processing}
+        />
+      )}
+    </div>
+  );
+};
+
+export default LoanApplication;

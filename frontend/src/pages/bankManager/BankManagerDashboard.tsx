@@ -187,7 +187,7 @@ const kycBadgeClass = (status?: KYCStatus) => {
 };
 
 const BankManagerDashboard = () => {
-  const navigate = useNavigate();
+  // const navigate = useNavigate();
   const toast = useToast();
   const [rows, setRows] = useState<BankUserRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -593,10 +593,6 @@ const BankManagerDashboard = () => {
     }
   };
 
-  const handleLogout = () => {
-    AuthService.logout();
-    navigate("/home", { replace: true });
-  };
 
   const currentApprovalStatus =
     details?.approval_status || selectedRow?.approval_status || "PENDING";

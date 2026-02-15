@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { QueryService, type QueryMessage } from "../../services/query.service";
 import { useToast } from "../../context/ToastContext";
-import { useNavigate } from "react-router-dom";
-import { AuthService } from "../../services/auth.service";
-import monifyLogo from "../../assets/monify-logo.png";
 
 type AssignedUser = {
   user_id: string;
@@ -15,7 +12,6 @@ type AssignedUser = {
 
 const QueriesPage = () => {
   const toast = useToast();
-  const navigate = useNavigate();
   const [users, setUsers] = useState<AssignedUser[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [messages, setMessages] = useState<QueryMessage[]>([]);
@@ -64,28 +60,6 @@ const QueriesPage = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between bg-white rounded-xl border shadow-sm px-4 py-3">
-        <div className="flex items-center gap-3">
-          <img src={monifyLogo} alt="Monify" className="h-8 w-auto" />
-          <div className="font-semibold text-gray-900">Bank Manager</div>
-        </div>
-        <div className="flex items-center gap-4 text-sm text-gray-800">
-          <button type="button" onClick={() => navigate("/bank-manager/dashboard")} className="hover:text-green-700">
-            Dashboard
-          </button>
-          <span className="font-semibold text-green-700">Queries</span>
-          <button
-            type="button"
-            onClick={() => {
-              AuthService.logout();
-              navigate("/home", { replace: true });
-            }}
-            className="font-semibold text-red-600 hover:text-red-700"
-          >
-            Logout
-          </button>
-        </div>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="bg-white rounded-xl border shadow-sm p-4">
