@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import logo from "../../assets/monify-logo.png";
 
 import { AuthService } from "../../services/auth.service";
+import { QueryService } from "../../services/query.service";
 import type { Role } from "../../types/auth";
 
 interface Props {
@@ -14,6 +15,7 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [internalRole, setInternalRole] = useState<Role | null>(null);
+  const [queryUnreadCount, setQueryUnreadCount] = useState(0);
 
   const role = propRole ?? internalRole;
   const setRole = propSetRole ?? setInternalRole;
@@ -37,6 +39,28 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
       setRole(null);
     }
   }, []);
+
+  useEffect(() => {
+    if (role !== "BANK_MANAGER") {
+      setQueryUnreadCount(0);
+      return;
+    }
+    let active = true;
+    const refresh = async () => {
+      try {
+        const data = await QueryService.listManagerNotifications();
+        if (active) setQueryUnreadCount(data.total_unread || 0);
+      } catch {
+        if (active) setQueryUnreadCount(0);
+      }
+    };
+    void refresh();
+    const t = window.setInterval(() => void refresh(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(t);
+    };
+  }, [role]);
 
   // ====================================
   // Scroll shadow effect
@@ -166,7 +190,14 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
                       : "hover:text-green-600"
                   }`}
                 >
-                  {item.label}
+                  <span className="inline-flex items-center gap-2">
+                    {item.label}
+                    {role === "BANK_MANAGER" && item.label === "Queries" && queryUnreadCount > 0 && (
+                      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        {queryUnreadCount}
+                      </span>
+                    )}
+                  </span>
                 </Link>
               ))}
 

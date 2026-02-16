@@ -8,6 +8,7 @@ from app.enums.role import Role
 from app.db.mongodb import db
 
 from app.repositories.manager_repository import ManagerRepository
+from app.repositories.user_repository import UserRepository
 from app.schemas.kyc_draft import KycDraftRequest
 from app.schemas.user_decision import UserApprovalDecisionRequest
 from app.schemas.user_delete import (
@@ -25,6 +26,7 @@ router = APIRouter(
 
 service = BankManagerService()
 manager_repo = ManagerRepository()
+user_repo = UserRepository()
 
 # ======================================================
 # MANAGER PROFILE
@@ -69,6 +71,45 @@ async def list_users(
         kyc_status=kyc_status,
         deletion_requested=deletion_requested
     )
+
+
+# ======================================================
+# USER SEARCH (BY NAME)
+# ======================================================
+@router.get("/users/search")
+async def search_users(
+    q: str = Query(""),
+    limit: int = Query(20, ge=1, le=100),
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.BANK_MANAGER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bank Manager access required"
+        )
+
+    query = (q or "").strip()
+    if not query:
+        return {"users": []}
+
+    cursor = user_repo.collection.find(
+        {
+            "name": {"$regex": query, "$options": "i"},
+            "approved_by_manager_id": ObjectId(auth.user_id)
+        }
+    ).limit(limit)
+
+    users = []
+    async for u in cursor:
+        users.append({
+            "user_id": str(u["_id"]),
+            "name": u.get("name"),
+            "phone": u.get("phone"),
+            "approval_status": u.get("approval_status"),
+            "kyc_status": u.get("kyc_status"),
+        })
+
+    return {"users": users}
 
 
 # ======================================================

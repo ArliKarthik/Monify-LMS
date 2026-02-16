@@ -47,6 +47,14 @@ export interface UserDocument {
   uploaded_at?: string | null;
   url?: string;
 }
+
+export interface BankUserSearchResult {
+  user_id: string;
+  name?: string;
+  phone?: string;
+  approval_status?: string;
+  kyc_status?: string;
+}
  
 // ============================================
 // Bank Manager Service
@@ -101,6 +109,14 @@ export const BankManagerService = {
   }) {
     const response = await apiClient.patch(`/manager/bank/users/${userId}/kyc-draft`, payload);
     return response.data;
+  },
+
+  async searchUsersByName(query: string): Promise<BankUserSearchResult[]> {
+    const response = await apiClient.get("/manager/bank/users/search", {
+      params: { q: query },
+    });
+    const users = (response.data as any)?.users;
+    return Array.isArray(users) ? (users as BankUserSearchResult[]) : [];
   },
 
   async generateAccountDetails(userId: string): Promise<AccountDetails> {
