@@ -156,7 +156,8 @@ class LoanManagerService:
                 "escalated_at": loan.get("escalated_at"),
                 "finalized_at": loan.get("finalized_at"),
                 "disbursed": loan.get("disbursed", False),
-                "disbursed_at": loan.get("disbursed_at")
+                "disbursed_at": loan.get("disbursed_at"),
+                "income_slip_url": loan.get("income_slip_url")
             })
 
         return result
@@ -572,7 +573,8 @@ class LoanManagerService:
                 "cibil_score": loan.get("cibil_score"),
                 "finalized_at": loan.get("finalized_at"),
                 "finalized_by": str(loan.get("finalized_by"))
-                if loan.get("finalized_by") else None
+                if loan.get("finalized_by") else None,
+                "income_slip_url": loan.get("income_slip_url")
             })
 
         return result
@@ -609,7 +611,8 @@ class LoanManagerService:
                 "active_loan_id": str(loan.get("active_loan_id"))
                 if loan.get("active_loan_id") else None,
                 "escalated_reason": loan.get("escalated_reason"),
-                "escalated_at": loan.get("escalated_at")
+                "escalated_at": loan.get("escalated_at"),
+                "income_slip_url": loan.get("income_slip_url")
             })
 
         return result
@@ -646,7 +649,8 @@ class LoanManagerService:
                 if loan.get("active_loan_id") else None,
                 "escalated_reason": loan.get("escalated_reason"),
                 "escalated_at": loan.get("escalated_at"),
-                "finalized_at": loan.get("finalized_at")
+                "finalized_at": loan.get("finalized_at"),
+                "income_slip_url": loan.get("income_slip_url")
             })
 
         return result

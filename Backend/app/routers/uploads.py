@@ -219,11 +219,11 @@ async def get_income_slip(
     file_name: str,
     auth: AuthContext = Depends(get_current_user),
 ):
-    if auth.role != Role.USER:
-        raise HTTPException(status_code=403, detail="Access denied")
-
-    # Users can only access their own uploaded documents.
-    if str(auth.user_id) != str(user_id):
+    # Allow users to access their own documents and loan managers/bank managers to access for review
+    if auth.role == Role.USER:
+        if str(auth.user_id) != str(user_id):
+            raise HTTPException(status_code=403, detail="Access denied")
+    elif auth.role not in (Role.LOAN_MANAGER, Role.BANK_MANAGER, Role.ADMIN):
         raise HTTPException(status_code=403, detail="Access denied")
 
     root = _upload_root()
