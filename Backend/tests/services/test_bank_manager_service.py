@@ -16,6 +16,23 @@ class FakeUserRepo:
         self.user = user
         self.deleted = False
         self.deletion_cleared = False
+        self.collection = self.FakeCollection(self.user)
+
+    class FakeCollection:
+        def __init__(self, user: dict):
+            self.user = user
+
+        async def update_one(self, _filter, update):
+            if "$set" in update:
+                for k, v in update["$set"].items():
+                    self.user[k] = v
+            if "$unset" in update:
+                for k in update["$unset"].keys():
+                    self.user.pop(k, None)
+
+        async def find_one(self, _filter, _proj=None):
+            # Only used for pending_account uniqueness checks
+            return None
 
     async def find_by_id(self, user_id):
         return self.user
@@ -41,12 +58,24 @@ class FakeUserRepo:
         self.user.pop("deletion_requested_by", None)
         self.deletion_cleared = True
 
+    async def update_kyc(self, user_id, update_data: dict):
+        for k, v in update_data.items():
+            self.user[k] = v
+
 
 class FakeLoanRepo:
     def __init__(self, active_loans: int = 0):
         self.active_loans = active_loans
 
     async def count_active_loans(self, user_id):
+        return self.active_loans
+
+
+class FakeActiveLoanRepo:
+    def __init__(self, active_loans: int = 0):
+        self.active_loans = active_loans
+
+    async def count_active_by_user(self, user_id):
         return self.active_loans
 
 
@@ -58,6 +87,30 @@ class FakeAuditRepo:
         self.logs.append(log)
 
 
+class FakeAccountRepo:
+    def __init__(self):
+        self.created = False
+        self.updated = False
+        self.last = None
+
+    async def exists(self, user_id: str) -> bool:
+        return False
+
+    async def create_account(self, user_id: str, account_number: str | None = None, ifsc_code: str | None = None):
+        self.created = True
+        self.last = (user_id, account_number, ifsc_code)
+
+    async def update_account_details(self, user_id: str, account_number: str, ifsc_code: str):
+        self.updated = True
+        self.last = (user_id, account_number, ifsc_code)
+
+    async def find_by_account_number(self, account_number: str):
+        return None
+
+    async def get_by_user_id(self, user_id: str):
+        return None
+
+
 # ======================================================
 # TEST SETUP HELPER
 # ======================================================
@@ -66,7 +119,9 @@ def make_service(user: dict, active_loans: int = 0) -> BankManagerService:
     service = BankManagerService()
     service.user_repo = FakeUserRepo(user)
     service.loan_repo = FakeLoanRepo(active_loans)
+    service.active_loan_repo = FakeActiveLoanRepo(active_loans)
     service.audit_repo = FakeAuditRepo()
+    service.account_repo = FakeAccountRepo()
     return service
 
 
@@ -79,7 +134,8 @@ async def test_approve_user_success():
     user = {
         "_id": "u1",
         "kyc_status": KYCStatus.COMPLETED,
-        "approval_status": UserApprovalStatus.PENDING
+        "approval_status": UserApprovalStatus.PENDING,
+        "pending_account": {"account_number": "123456789012", "ifsc_code": "MONI0000001"}
     }
 
     service = make_service(user)
