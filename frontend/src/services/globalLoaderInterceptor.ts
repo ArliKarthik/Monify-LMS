@@ -18,36 +18,58 @@ import type { GlobalLoaderContextType } from "../stores/globalLoaderStore";
 export const setupGlobalLoaderInterceptors = (
   loaderContext: GlobalLoaderContextType | null
 ) => {
-  if (!loaderContext) return;
+  if (!loaderContext) {
+    console.warn("GlobalLoaderInterceptor: No loader context provided");
+    return;
+  }
 
   // Request interceptor - increment counter on start
-  apiClient.interceptors.request.use(
+  const requestInterceptor = apiClient.interceptors.request.use(
     (config) => {
-      loaderContext.incrementRequests();
+      try {
+        loaderContext.incrementRequests();
+      } catch (error) {
+        console.error("Error incrementing requests:", error);
+      }
       return config;
     },
     (error) => {
-      loaderContext.decrementRequests();
+      try {
+        loaderContext.decrementRequests();
+      } catch (decrementError) {
+        console.error("Error decrementing requests on request error:", decrementError);
+      }
       return Promise.reject(error);
     }
   );
 
-  // Response interceptor - decrement counter on completion
-  apiClient.interceptors.response.use(
+  // Response interceptor - decrement counter on completion (NO DELAY)
+  const responseInterceptor = apiClient.interceptors.response.use(
     (response) => {
-      // Decrement with small delay to ensure smooth UX
-      setTimeout(() => {
+      try {
+        // Immediately decrement - no artificial delay
         loaderContext.decrementRequests();
-      }, 100);
+      } catch (error) {
+        console.error("Error decrementing requests on response:", error);
+      }
       return response;
     },
     (error) => {
-      setTimeout(() => {
+      try {
+        // Immediately decrement on error - no artificial delay
         loaderContext.decrementRequests();
-      }, 100);
+      } catch (decrementError) {
+        console.error("Error decrementing requests on error response:", decrementError);
+      }
       return Promise.reject(error);
     }
   );
+
+  // Return function to eject interceptors if needed
+  return () => {
+    apiClient.interceptors.request.eject(requestInterceptor);
+    apiClient.interceptors.response.eject(responseInterceptor);
+  };
 };
 
 export default setupGlobalLoaderInterceptors;

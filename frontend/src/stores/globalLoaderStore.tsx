@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback } from "react";
 
-interface GlobalLoaderContextType {
+export interface GlobalLoaderContextType {
   isLoading: boolean;
   requestCount: number;
   incrementRequests: () => void;
