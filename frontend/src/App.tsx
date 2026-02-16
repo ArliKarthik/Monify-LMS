@@ -74,7 +74,15 @@ const AppContent = () => {
   const loaderContext = useGlobalLoader();
 
   useEffect(() => {
-    setupGlobalLoaderInterceptors(loaderContext);
+    // Setup interceptors and get cleanup function
+    const cleanup = setupGlobalLoaderInterceptors(loaderContext);
+    
+    // Cleanup on unmount to prevent duplicate interceptors
+    return () => {
+      if (cleanup && typeof cleanup === 'function') {
+        cleanup();
+      }
+    };
   }, [loaderContext]);
 
   return (
