@@ -1340,59 +1340,72 @@ const BankManagerDashboard = () => {
                 </div>
 
                 {approvalOpen && (
-                  <div className="rounded-md border border-green-200 bg-green-50 p-4">
-                    <p className="text-sm font-semibold text-green-900">Approve KYC - Account Details</p>
-                    <div className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-                      <div>
-                        <label className="text-xs text-gray-600">Bank Manager</label>
-                        <input
-                          value={managerProfile?.name || "Bank Manager"}
-                          readOnly
-                          className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs text-gray-600">Account Number</label>
-                        <input
-                          value={accountDetails?.account_number || ""}
-                          readOnly
-                          className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs text-gray-600">IFSC Code</label>
-                        <input
-                          value={accountDetails?.ifsc_code || ""}
-                          readOnly
-                          className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
-                        />
-                      </div>
-                      <div className="flex items-end">
+                  <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
+                    <div className="w-full max-w-lg rounded-lg bg-white shadow-xl">
+                      <div className="flex items-center justify-between border-b px-4 py-3">
+                        <h3 className="text-sm font-semibold text-gray-900">Approve KYC - Account Details</h3>
                         <button
                           type="button"
-                          onClick={generateAccount}
-                          className="w-full rounded-md bg-green-700 px-3 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50"
-                          disabled={accountGenerating}
+                          onClick={() => setApprovalOpen(false)}
+                          className="rounded-md px-2 py-1 text-gray-500 hover:bg-gray-100"
                         >
-                          {accountGenerating ? "Generating..." : "Generate Account Number"}
+                          x
                         </button>
                       </div>
-                    </div>
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={confirmAccountDetails}
-                        className="rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
-                      >
-                        Confirm
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setApprovalOpen(false)}
-                        className="rounded-md border border-green-300 bg-white px-3 py-2 text-sm font-medium text-green-700"
-                      >
-                        Cancel
-                      </button>
+                      <div className="p-4">
+                        <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                          <div>
+                            <label className="text-xs text-gray-600">Bank Manager</label>
+                            <input
+                              value={managerProfile?.name || "Bank Manager"}
+                              readOnly
+                              className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs text-gray-600">Account Number</label>
+                            <input
+                              value={accountDetails?.account_number || ""}
+                              readOnly
+                              className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-xs text-gray-600">IFSC Code</label>
+                            <input
+                              value={accountDetails?.ifsc_code || ""}
+                              readOnly
+                              className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1"
+                            />
+                          </div>
+                          <div className="flex items-end">
+                            <button
+                              type="button"
+                              onClick={generateAccount}
+                              className="w-full rounded-md bg-green-700 px-3 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50"
+                              disabled={accountGenerating}
+                            >
+                              {accountGenerating ? "Generating..." : "Generate Account Number"}
+                            </button>
+                          </div>
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={confirmAccountDetails}
+                            className="rounded-md bg-green-600 px-3 py-2 text-sm font-medium text-white hover:bg-green-700"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setApprovalOpen(false)}
+                            className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700"
+                          >
+                            Close
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 )}
