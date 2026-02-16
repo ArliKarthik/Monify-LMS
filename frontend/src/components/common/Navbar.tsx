@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import logo from "../../assets/monify-logo.png";
 
 import { AuthService } from "../../services/auth.service";
+import apiClient from "../../services/api.client";
 import { QueryService } from "../../services/query.service";
 import type { Role } from "../../types/auth";
 
@@ -15,6 +16,7 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [internalRole, setInternalRole] = useState<Role | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
   const [queryUnreadCount, setQueryUnreadCount] = useState(0);
 
   const role = propRole ?? internalRole;
@@ -39,6 +41,37 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
       setRole(null);
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadName = async () => {
+      if (!role) {
+        if (active) setDisplayName(null);
+        return;
+      }
+      try {
+        if (role === "USER") {
+          const res = await apiClient.get("/users/me");
+          if (active) setDisplayName(res.data?.name || null);
+        } else if (role === "ADMIN") {
+          const res = await apiClient.get("/admin/me");
+          if (active) setDisplayName(res.data?.name || null);
+        } else if (role === "BANK_MANAGER") {
+          const res = await apiClient.get("/manager/bank/me");
+          if (active) setDisplayName(res.data?.name || null);
+        } else if (role === "LOAN_MANAGER") {
+          const res = await apiClient.get("/manager/loan/me");
+          if (active) setDisplayName(res.data?.name || null);
+        }
+      } catch {
+        if (active) setDisplayName(null);
+      }
+    };
+    void loadName();
+    return () => {
+      active = false;
+    };
+  }, [role]);
 
   useEffect(() => {
     if (role !== "BANK_MANAGER") {
@@ -151,7 +184,7 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
             {/* Role Badge */}
             {role && (
               <div className={`${getRoleBgColor(role)} text-white px-3 py-1 rounded-full text-xs font-bold shadow-md`}>
-                {getRoleLabel(role)}
+                {displayName ? `${getRoleLabel(role)}: ${displayName}` : getRoleLabel(role)}
               </div>
             )}
           </div>
