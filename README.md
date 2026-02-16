@@ -281,6 +281,10 @@ PYTHON_LMS_3_repo/
 ```
 
 ---
+## Screenshots
+### HomePage
+<img width="800" height="426" alt="image" src="https://github.com/user-attachments/assets/8349c6bf-8b47-4817-88b6-94f7dfc45e1b" />
+
 
 ## 🚀 Installation
 
