@@ -134,6 +134,56 @@ async def list_manager_conversations(auth: AuthContext = Depends(get_current_use
     return {"users": users}
 
 
+@router.get("/manager/conversations")
+async def list_manager_conversations_with_messages(auth: AuthContext = Depends(get_current_user)):
+    if auth.role != Role.BANK_MANAGER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    pipeline = [
+        {"$match": {"manager_id": ObjectId(auth.user_id)}},
+        {"$sort": {"created_at": -1}},
+        {"$group": {
+            "_id": "$user_id",
+            "last_message": {"$first": "$message"},
+            "last_message_at": {"$first": "$created_at"},
+            "unread_count": {
+                "$sum": {
+                    "$cond": [
+                        {
+                            "$and": [
+                                {"$eq": ["$sender_role", "USER"]},
+                                {"$ne": ["$is_read_by_manager", True]}
+                            ]
+                        },
+                        1,
+                        0
+                    ]
+                }
+            }
+        }},
+        {"$sort": {"last_message_at": -1}},
+        {"$limit": 500},
+    ]
+
+    cursor = db.query_messages.aggregate(pipeline)
+    items = []
+    async for row in cursor:
+        user_id = row.get("_id")
+        if not user_id:
+            continue
+        user = await user_repo.find_by_id(str(user_id))
+        items.append({
+            "user_id": str(user_id),
+            "name": user.get("name") if user else None,
+            "phone": user.get("phone") if user else None,
+            "last_message": row.get("last_message"),
+            "last_message_at": row.get("last_message_at").isoformat() if row.get("last_message_at") else None,
+            "unread_count": row.get("unread_count", 0),
+        })
+
+    return {"conversations": items}
+
+
 @router.get("/{user_id}")
 async def list_messages_for_user(
     user_id: str,

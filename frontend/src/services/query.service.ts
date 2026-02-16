@@ -50,6 +50,19 @@ export const QueryService = {
     return Array.isArray(users) ? users : [];
   },
 
+  async listManagerConversations(): Promise<Array<{
+    user_id: string;
+    name?: string | null;
+    phone?: string | null;
+    last_message?: string | null;
+    last_message_at?: string | null;
+    unread_count?: number;
+  }>> {
+    const res = await apiClient.get("/queries/manager/conversations");
+    const items = (res.data as any)?.conversations;
+    return Array.isArray(items) ? items : [];
+  },
+
   async listMessagesForUser(userId: string): Promise<QueryMessage[]> {
     const res = await apiClient.get(`/queries/${userId}`);
     const msgs = (res.data as any)?.messages;
