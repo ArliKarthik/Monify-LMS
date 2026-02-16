@@ -201,6 +201,8 @@ class BankManagerService:
         if not user:
             raise ValueError("User not found")
 
+        account = await self.account_repo.get_by_user_id(user_id)
+
         return {
             "user_id": str(user["_id"]),
             "name": user.get("name"),
@@ -214,6 +216,8 @@ class BankManagerService:
             "gender": user.get("gender"),
             "occupation": user.get("occupation"),
             "address": user.get("address"),
+            "account_number": account.get("account_number") if account else None,
+            "ifsc_code": account.get("ifsc_code") if account else None,
             "created_at": user.get("created_at").isoformat(),
             "updated_at": user.get("updated_at").isoformat()
             if user.get("updated_at") else None

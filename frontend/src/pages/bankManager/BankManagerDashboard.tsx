@@ -41,6 +41,8 @@ type UserDetails = {
     state?: string;
     pincode?: string;
   };
+  account_number?: string;
+  ifsc_code?: string;
   created_at?: string;
   updated_at?: string;
 };
@@ -1060,6 +1062,8 @@ const BankManagerDashboard = () => {
                     <p><span className="text-gray-500">User ID:</span> {details?.user_id || selectedUserId}</p>
                     <p><span className="text-gray-500">Name:</span> {details?.name || selectedRow?.name || "-"}</p>
                     <p><span className="text-gray-500">Phone:</span> {details?.phone || selectedRow?.phone || "-"}</p>
+                    <p><span className="text-gray-500">Account No:</span> {details?.account_number || "-"}</p>
+                    <p><span className="text-gray-500">IFSC:</span> {details?.ifsc_code || "-"}</p>
                     <p>
                       <span className="text-gray-500">Approval:</span>{" "}
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${approvalBadgeClass(details?.approval_status || selectedRow?.approval_status)}`}>
