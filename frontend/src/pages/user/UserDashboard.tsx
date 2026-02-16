@@ -20,6 +20,8 @@ const UserDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [balance, setBalance] = useState<number>(0);
   const [balanceVisible, setBalanceVisible] = useState(false);
+  const [accountNumber, setAccountNumber] = useState<string>("");
+  const [ifscCode, setIfscCode] = useState<string>("");
   const [showBalancePrompt, setShowBalancePrompt] = useState(false);
   const [balancePin, setBalancePin] = useState("");
   const [checkingBalance, setCheckingBalance] = useState(false);
@@ -70,15 +72,31 @@ const UserDashboard = () => {
 
         setBalance(0);
         setBalanceVisible(false);
+        setAccountNumber("");
+        setIfscCode("");
 
         // After approval, DigiPIN setup is mandatory for transactions.
         // Don't auto-redirect; dashboard will show a welcome prompt.
         if (profile.has_digi_pin === false) {
+          try {
+            const bd = await AccountService.getBankDetails();
+            setAccountNumber(String(bd?.account_number || ""));
+            setIfscCode(String(bd?.ifsc_code || ""));
+          } catch {
+            // optional
+          }
           setTransactions([]);
           return;
         }
 
         try {
+          try {
+            const bd = await AccountService.getBankDetails();
+            setAccountNumber(String(bd?.account_number || ""));
+            setIfscCode(String(bd?.ifsc_code || ""));
+          } catch {
+            // optional
+          }
           await refreshTransactions();
         } catch {
           setTransactions([]);
@@ -144,6 +162,8 @@ const UserDashboard = () => {
       setCheckingBalance(true);
       const res = await AccountService.getSecureBalance(balancePin);
       setBalance(Number(res?.balance ?? 0));
+      setAccountNumber(String(res?.account_number || accountNumber || ""));
+      setIfscCode(String(res?.ifsc_code || ifscCode || ""));
       setBalanceVisible(true);
       setShowBalancePrompt(false);
       setBalancePin("");
@@ -198,6 +218,16 @@ const UserDashboard = () => {
             Your account is approved. To start using banking transactions (deposit, withdraw, balance check, loan repayments),
             please set your DigiPIN now.
           </p>
+          <div className="text-sm text-gray-700">
+            <div>
+              <span className="text-gray-500">Account:</span>{" "}
+              <span className="font-medium">{accountNumber || "-"}</span>
+            </div>
+            <div>
+              <span className="text-gray-500">IFSC:</span>{" "}
+              <span className="font-medium">{ifscCode || "-"}</span>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => navigate("/user/digi-pin-setup")}
@@ -241,6 +271,16 @@ const UserDashboard = () => {
             <p className="text-3xl font-bold text-gray-900 transition-all duration-500 ease-in-out">
               {balanceVisible ? `Rs. ${balance.toLocaleString("en-IN")}` : "XXXXXX.XXX"}
             </p>
+            <div className="mt-2 text-sm text-gray-600 space-y-1">
+              <div>
+                <span className="text-gray-500">Account:</span>{" "}
+                <span className="font-medium text-gray-800">{accountNumber || "-"}</span>
+              </div>
+              <div>
+                <span className="text-gray-500">IFSC:</span>{" "}
+                <span className="font-medium text-gray-800">{ifscCode || "-"}</span>
+              </div>
+            </div>
           </div>
           <ButtonLoader
             type="button"

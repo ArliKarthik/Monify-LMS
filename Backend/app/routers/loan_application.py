@@ -81,6 +81,20 @@ async def get_loans(
     return await service.get_user_loans(auth.user_id)
 
 
+@router.get("/{loan_id}/details")
+async def get_loan_details(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403)
+
+    try:
+        return await service.get_user_loan_details(auth.user_id, loan_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
 # =========================
 # LOAN PREVIEW
 # =========================

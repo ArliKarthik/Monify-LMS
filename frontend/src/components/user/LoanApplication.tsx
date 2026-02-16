@@ -6,6 +6,9 @@ import { RepaymentService } from "../../services/repayment.service";
 import type { RepaymentSummary, RepaymentRow } from "../../services/repayment.service";
 import { useToast } from "../../context/ToastContext";
 import PinPromptModal from "../../components/user/PinPromptModal";
+import { LoanDetailsService } from "../../services/loanDetails.service";
+import type { LoanDetailsResponse } from "../../services/loanDetails.service";
+import Tooltip from "../common/Tooltip";
 
 type LoanRow = {
   loan_id: string;
@@ -54,6 +57,11 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
     }>;
   }>(null);
   const [processing, setProcessing] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
+  const [loanDetails, setLoanDetails] = useState<LoanDetailsResponse | null>(null);
 
   const toast = useToast();
 
@@ -155,71 +163,97 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
     Boolean(activeLoanApp?.active_loan_id) &&
     Boolean(activeLoanApp?.disbursed) &&
     ["APPROVED", "FINALIZED", "CLOSED"].includes(String(activeLoanApp?.status || "").toUpperCase());
+  const noLoansYet = loans.length === 0;
+  const noLoansTooltip =
+    "You have not applied for any loan yet. Click 'Apply for Loan' to apply for a loan.";
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-3">
-        <button
-          onClick={() => {
-            if (!canApplyLoanFinal) {
-              toast.push({
-                type: "error",
-                message: isMinorUser
-                  ? "Loan application is not allowed for users under 18."
-                  : "Loan application is available only after bank approval.",
-              });
-              return;
-            }
-            if (hasOpenLoan) {
-              toast.push({
-                type: "error",
-                message: "You already have a pending/active loan. Close it before applying again.",
-              });
-              return;
-            }
-            setShowApplyLoan((v) => !v);
-          }}
-          className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
-          disabled={hasOpenLoan || !canApplyLoanFinal}
+        <Tooltip
+          content={
+            hasOpenLoan
+              ? "You already have a pending/active loan. Close it before applying again."
+              : !canApplyLoanFinal
+              ? isMinorUser
+                ? "Loan application is not allowed for users under 18."
+                : "Loan application is available only after bank approval."
+              : "Click to apply for a new loan."
+          }
         >
-          {showApplyLoan ? "Close Apply Loan" : "Apply for Loan"}
-        </button>
-        <button
-          onClick={async () => {
-            await refreshLoans();
-            setShowLoanStatus((v) => !v);
-          }}
-          className="px-4 py-2 border rounded"
-        >
-          {showLoanStatus ? "Hide Loan Applications" : "View Loan Applications"}
-        </button>
-        <button
-          onClick={async () => {
-            if (!activeLoanApp?.loan_id) {
-              toast.push({ type: "error", message: "No loan found for repayment" });
-              return;
-            }
-            if (!hasRepayableLoan) {
-              toast.push({
-                type: "info",
-                message: "Repayment options are available after loan is approved and disbursed.",
-              });
-              setShowRepayments(true);
-              setRepayment(null);
-              return;
-            }
+          <button
+            onClick={() => {
+              if (!canApplyLoanFinal) {
+                toast.push({
+                  type: "error",
+                  message: isMinorUser
+                    ? "Loan application is not allowed for users under 18."
+                    : "Loan application is available only after bank approval.",
+                });
+                return;
+              }
+              if (hasOpenLoan) {
+                toast.push({
+                  type: "error",
+                  message: "You already have a pending/active loan. Close it before applying again.",
+                });
+                return;
+              }
+              setShowApplyLoan((v) => !v);
+            }}
+            className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50 hover:shadow-sm transition"
+            disabled={hasOpenLoan || !canApplyLoanFinal}
+          >
+            {showApplyLoan ? "Close Apply Loan" : "Apply for Loan"}
+          </button>
+        </Tooltip>
 
-            const next = !showRepayments;
-            setShowRepayments(next);
-            if (next) {
-              await refreshRepayments(activeLoanApp.loan_id);
-            }
-          }}
-          className="px-4 py-2 border rounded"
-          disabled={!loans.length}
-        >
-          {showRepayments ? "Hide Repayments" : "Hide Repayments"}
-        </button>
+        <Tooltip content={noLoansYet ? noLoansTooltip : "View your loan application history."}>
+          <span className={noLoansYet ? "inline-flex opacity-70" : "inline-flex"}>
+            <button
+              onClick={async () => {
+                await refreshLoans();
+                setShowLoanStatus((v) => !v);
+              }}
+              className="px-4 py-2 border rounded hover:bg-gray-50 hover:shadow-sm transition disabled:cursor-not-allowed"
+              disabled={noLoansYet}
+            >
+              {showLoanStatus ? "Hide Loan Applications" : "View Loan Applications"}
+            </button>
+          </span>
+        </Tooltip>
+
+        <Tooltip content={noLoansYet ? noLoansTooltip : "Show repayment options and EMI schedule."}>
+          <span className={noLoansYet ? "inline-flex opacity-70" : "inline-flex"}>
+            <button
+              onClick={async () => {
+                if (!activeLoanApp?.loan_id) {
+                  toast.push({ type: "error", message: "No loan found for repayment" });
+                  return;
+                }
+                if (!hasRepayableLoan) {
+                  toast.push({
+                    type: "info",
+                    message: "Repayment options are available after loan is approved and disbursed.",
+                  });
+                  setShowRepayments(true);
+                  setRepayment(null);
+                  return;
+                }
+
+                const next = !showRepayments;
+                setShowRepayments(next);
+                if (next) {
+                  await refreshRepayments(activeLoanApp.loan_id);
+                }
+              }}
+              className="px-4 py-2 border rounded hover:bg-gray-50 hover:shadow-sm transition disabled:cursor-not-allowed"
+              disabled={noLoansYet}
+            >
+              {showRepayments ? "Hide Repayments" : "Show Repayments"}
+            </button>
+          </span>
+        </Tooltip>
       </div>
 
       {hasOpenLoan && (
@@ -264,6 +298,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                     <th className="px-3 py-2 text-left">Decision</th>
                     <th className="px-3 py-2 text-left">Interest Rate</th>
                     <th className="px-3 py-2 text-left">Applied At</th>
+                    <th className="px-3 py-2 text-left">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -296,6 +331,31 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                       </td>
                       <td className="px-3 py-2">
                         {loan.applied_at ? new Date(loan.applied_at).toLocaleDateString("en-IN") : "-"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <button
+                          type="button"
+                          className="px-3 py-1.5 border rounded hover:bg-gray-50"
+                          onClick={async () => {
+                            if (!loan.loan_id) return;
+                            setSelectedLoanId(loan.loan_id);
+                            setDetailsError(null);
+                            setLoanDetails(null);
+                            setDetailsOpen(true);
+                            setDetailsLoading(true);
+                            try {
+                              const d = await LoanDetailsService.getDetails(loan.loan_id);
+                              setLoanDetails(d);
+                            } catch (e: unknown) {
+                              const maybe = e as { response?: { data?: { detail?: string } } };
+                              setDetailsError(maybe?.response?.data?.detail || "Failed to load loan details");
+                            } finally {
+                              setDetailsLoading(false);
+                            }
+                          }}
+                        >
+                          View
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -417,6 +477,118 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
               </div>
             </div>
           ) : null}
+        </div>
+      )}
+
+      {detailsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-2xl rounded-xl bg-white shadow-lg border border-gray-200">
+            <div className="flex items-center justify-between px-5 py-4 border-b">
+              <div>
+                <div className="text-lg font-semibold text-gray-900">Loan Details</div>
+                <div className="text-xs text-gray-500 break-all">{selectedLoanId || ""}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDetailsOpen(false);
+                  setSelectedLoanId(null);
+                  setLoanDetails(null);
+                  setDetailsError(null);
+                }}
+                className="px-3 py-1.5 border rounded hover:bg-gray-50"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {detailsLoading ? (
+                <div className="text-sm text-gray-600">Loading loan details...</div>
+              ) : detailsError ? (
+                <div className="text-sm text-red-600">{detailsError}</div>
+              ) : loanDetails ? (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">Loan Amount</div>
+                      <div className="text-lg font-semibold">
+                        Rs. {Number(loanDetails.loan_amount || 0).toLocaleString("en-IN")}
+                      </div>
+                    </div>
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">Tenure</div>
+                      <div className="text-lg font-semibold">
+                        {loanDetails.tenure_months ? `${loanDetails.tenure_months} months` : "-"}
+                      </div>
+                    </div>
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">Application Status</div>
+                      <div className="text-lg font-semibold">{loanDetails.application_status || "-"}</div>
+                    </div>
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">Active Loan Status</div>
+                      <div className="text-lg font-semibold">{loanDetails.active_loan_status || "-"}</div>
+                    </div>
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">Interest Rate</div>
+                      <div className="text-lg font-semibold">
+                        {typeof loanDetails.interest_rate === "number" ? `${loanDetails.interest_rate}%` : "-"}
+                      </div>
+                    </div>
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">EMI Amount</div>
+                      <div className="text-lg font-semibold">
+                        {typeof loanDetails.emi_amount === "number"
+                          ? `Rs. ${Number(loanDetails.emi_amount).toLocaleString("en-IN")}`
+                          : "-"}
+                      </div>
+                    </div>
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">EMI Remaining</div>
+                      <div className="text-lg font-semibold">
+                        {typeof loanDetails.repayments?.emi_remaining === "number"
+                          ? loanDetails.repayments.emi_remaining
+                          : "-"}
+                      </div>
+                    </div>
+                    <div className="rounded border p-3">
+                      <div className="text-xs text-gray-500">Outstanding Amount</div>
+                      <div className="text-lg font-semibold">
+                        {typeof loanDetails.repayments?.outstanding_amount === "number"
+                          ? `Rs. ${Number(loanDetails.repayments.outstanding_amount).toLocaleString("en-IN")}`
+                          : "-"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded border p-3">
+                    <div className="text-xs text-gray-500">Approved By</div>
+                    <div className="text-sm text-gray-900 mt-1">
+                      {loanDetails.approved_by?.name
+                        ? `${loanDetails.approved_by.name}${loanDetails.approved_by.phone ? ` (${loanDetails.approved_by.phone})` : ""}`
+                        : loanDetails.approved_by?.id
+                        ? loanDetails.approved_by.id
+                        : "-"}
+                    </div>
+                  </div>
+
+                  <div className="rounded border p-3">
+                    <div className="text-xs text-gray-500">Penalties</div>
+                    <div className="text-sm text-gray-900 mt-1">
+                      {loanDetails.penalties_total ? `Rs. ${Number(loanDetails.penalties_total).toLocaleString("en-IN")}` : "None"}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="text-sm text-gray-600">No details available.</div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
