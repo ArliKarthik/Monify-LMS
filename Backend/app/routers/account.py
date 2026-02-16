@@ -37,6 +37,18 @@ async def get_my_account(
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
 
+@router.get("/me/bank-details")
+async def get_my_bank_details(
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        return await service.get_bank_details(auth.user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
 
 # =========================
 # GET MY BALANCE (DIGI PIN VERIFIED)

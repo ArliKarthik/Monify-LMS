@@ -14,6 +14,17 @@ class AccountService:
         self.tx_repo = TransactionRepository()
         self.user_repo = UserRepository()
 
+    async def get_bank_details(self, user_id: str):
+        account = await self.account_repo.get_by_user_id(user_id)
+        if not account:
+            raise ValueError("Account not found")
+
+        return {
+            "account_number": account.get("account_number"),
+            "ifsc_code": account.get("ifsc_code"),
+            "updated_at": account.get("updated_at"),
+        }
+
     async def get_balance(self, user_id: str):
         account = await self.account_repo.get_by_user_id(user_id)
         if not account:
@@ -21,6 +32,8 @@ class AccountService:
 
         return {
             "balance": account["balance"],
+            "account_number": account.get("account_number"),
+            "ifsc_code": account.get("ifsc_code"),
             "updated_at": account["updated_at"]
         }
 
@@ -41,6 +54,8 @@ class AccountService:
 
         return {
             "balance": account["balance"],
+            "account_number": account.get("account_number"),
+            "ifsc_code": account.get("ifsc_code"),
             "updated_at": account["updated_at"]
         }
 

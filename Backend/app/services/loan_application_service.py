@@ -244,6 +244,125 @@ class LoanApplicationService:
             })
  
         return loans
+
+    # -------------------------------------------------
+    # USER LOAN DETAILS (FOR HISTORY DETAILS VIEW)
+    # -------------------------------------------------
+    async def get_user_loan_details(self, user_id: str, loan_id: str):
+        from app.db.mongodb import db
+        from bson import ObjectId, Decimal128
+
+        def to_float(val):
+            if val is None:
+                return None
+            if isinstance(val, Decimal128):
+                return float(val.to_decimal())
+            if hasattr(val, "to_decimal"):
+                return float(val.to_decimal())
+            try:
+                return float(val)
+            except Exception:
+                return None
+
+        if not ObjectId.is_valid(loan_id):
+            raise ValueError("Invalid loan id")
+
+        loan = await self.repo.collection.find_one(
+            {"_id": ObjectId(loan_id), "user_id": ObjectId(user_id)}
+        )
+        if not loan:
+            raise ValueError("Loan not found")
+
+        active_loan_id = loan.get("active_loan_id")
+        active_loan = None
+        active_status = None
+        closed_at = None
+        if active_loan_id:
+            active_loan = await db.loans.find_one({"_id": active_loan_id})
+            if active_loan:
+                active_status = active_loan.get("status")
+                closed_at = active_loan.get("closed_at")
+
+        # Determine approver (loan manager) - best effort.
+        approver_obj_id = (
+            loan.get("finalized_by")
+            or loan.get("decided_by")
+            or loan.get("confirmed_by")
+            or loan.get("escalated_by")
+        )
+        approver = None
+        if approver_obj_id:
+            mgr = await db.managers.find_one(
+                {"_id": approver_obj_id},
+                {"name": 1, "phone": 1, "manager_id": 1}
+            )
+            if mgr:
+                approver = {
+                    "id": str(mgr["_id"]),
+                    "manager_id": mgr.get("manager_id"),
+                    "name": mgr.get("name"),
+                    "phone": mgr.get("phone"),
+                }
+            else:
+                approver = {"id": str(approver_obj_id)}
+
+        # Repayment summary (if active loan exists)
+        total_emis = 0
+        paid_emis = 0
+        pending_emis = 0
+        outstanding_amount = 0.0
+        if active_loan_id:
+            cursor = db.loan_repayments.find(
+                {"loan_id": active_loan_id, "user_id": ObjectId(user_id)}
+            )
+            async for r in cursor:
+                total_emis += 1
+                if r.get("status") == "PAID":
+                    paid_emis += 1
+                else:
+                    pending_emis += 1
+                    amt = r.get("emi_amount")
+                    if hasattr(amt, "to_decimal"):
+                        amt = float(amt.to_decimal())
+                    outstanding_amount += float(amt or 0)
+            outstanding_amount = round(outstanding_amount, 2)
+
+        # Prefer active-loan snapshot values if present
+        tenure_months = loan.get("tenure_months")
+        interest_rate = loan.get("interest_rate")
+        emi_amount = loan.get("emi_preview")
+        if active_loan:
+            tenure_months = active_loan.get("tenure_months", tenure_months)
+            interest_rate = active_loan.get("interest_rate", interest_rate)
+            emi_amount = active_loan.get("emi_amount", emi_amount)
+
+        return {
+            "loan_id": str(loan["_id"]),
+            "loan_type": loan.get("loan_type"),
+            "loan_amount": to_float(loan.get("loan_amount")) or 0.0,
+            "tenure_months": int(tenure_months) if tenure_months is not None else None,
+            "application_status": loan.get("status"),
+            "system_decision": loan.get("system_decision"),
+            "interest_rate": to_float(interest_rate),
+            "emi_amount": to_float(emi_amount),
+            "disbursed": bool(loan.get("disbursed", False)),
+            "disbursed_at": loan.get("disbursed_at"),
+            "applied_at": loan.get("applied_at"),
+            "active_loan_id": str(active_loan_id) if active_loan_id else None,
+            "active_loan_status": active_status,
+            "closed_at": closed_at,
+            "repayments": {
+                "total_emis": total_emis,
+                "paid_emis": paid_emis,
+                "pending_emis": pending_emis,
+                "emi_remaining": pending_emis,
+                "outstanding_amount": outstanding_amount,
+            },
+            # Penalties are not implemented yet; keep contract stable.
+            "penalties": [],
+            "penalties_total": 0.0,
+            "approved_by": approver,
+        }
  
     # -------------------------------------------------
     # USER ELIGIBILITY CHECK
