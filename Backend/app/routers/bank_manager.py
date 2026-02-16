@@ -168,7 +168,7 @@ async def save_kyc_draft(
         )
 
     try:
-        await service.save_kyc_draft(
+        res = await service.save_kyc_draft(
             manager_id=auth.user_id,
             user_id=user_id,
             draft=payload.dict()
@@ -176,7 +176,8 @@ async def save_kyc_draft(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    return {"message": "KYC draft saved"}
+    mode = (res or {}).get("mode")
+    return {"message": "KYC updated" if mode == "KYC_UPDATED" else "KYC draft saved"}
 
 
 # ======================================================

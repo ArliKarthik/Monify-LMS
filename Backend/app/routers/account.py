@@ -5,6 +5,7 @@ from app.enums.role import Role
 from app.services.account_service import AccountService
 from app.utils.mongo_serializer import serialize_mongo
 from pydantic import BaseModel, Field
+from datetime import datetime, date, timedelta, time
 
 
 class DigiTxRequest(BaseModel):
@@ -107,13 +108,46 @@ async def withdraw_money(
 @router.get("/transactions")
 async def get_transactions(
     limit: int = Query(50, ge=1, le=200),
+    skip: int = Query(0, ge=0, le=10_000),
+    tx_type: str | None = Query(None, description="CREDIT or DEBIT"),
+    date_from: str | None = Query(None, description="YYYY-MM-DD (inclusive)"),
+    date_to: str | None = Query(None, description="YYYY-MM-DD (inclusive)"),
     auth: AuthContext = Depends(get_current_user)
 ):
     if auth.role != Role.USER:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    txs = await service.list_transactions(auth.user_id, limit)
-    return serialize_mongo(txs)
+    def parse_ymd(value: str | None) -> date | None:
+        if not value or not str(value).strip():
+            return None
+        v = str(value).strip()
+        try:
+            return date.fromisoformat(v)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+
+    d_from = parse_ymd(date_from)
+    d_to = parse_ymd(date_to)
+    if d_from and d_to and d_from > d_to:
+        raise HTTPException(status_code=400, detail="date_from must be <= date_to")
+
+    start_dt = datetime.combine(d_from, time.min) if d_from else None
+    end_dt = (
+        datetime.combine(d_to, time.min) + timedelta(days=1)
+        if d_to else None
+    )
+
+    try:
+        return await service.list_transactions_paged(
+            auth.user_id,
+            skip=skip,
+            limit=limit,
+            tx_type=tx_type,
+            start=start_dt,
+            end=end_dt
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 # =========================

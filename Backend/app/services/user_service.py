@@ -152,6 +152,13 @@ class UserService:
 
         await self.repo.update_kyc(user_id, update_data)
 
+        # If a bank manager had saved a KYC draft for review, the user updating their profile
+        # should supersede that draft. This prevents stale manager drafts from masking user edits.
+        await self.repo.collection.update_one(
+            {"_id": user["_id"]},
+            {"$unset": {"kyc_review_draft": "", "kyc_review_draft_updated_at": "", "kyc_review_draft_by": ""}}
+        )
+
     # =====================================================
     # DIGI PIN SETUP (OPTIONAL)
     # =====================================================
@@ -192,6 +199,26 @@ class UserService:
         if not user:
             raise ValueError("User not found")
 
+        # If a bank manager saved a KYC draft while the user's account is still pending,
+        # show the draft as the effective KYC so the user sees manager corrections.
+        draft = user.get("kyc_review_draft") or None
+        draft_active = bool(draft) and user.get("approval_status") == UserApprovalStatus.PENDING
+
+        def pick(field: str, default):
+            if not draft_active:
+                return default
+            v = (draft or {}).get(field)
+            return default if v is None else v
+
+        effective_aadhaar = pick("aadhaar", user.get("aadhaar"))
+        effective_pan = pick("pan", user.get("pan"))
+        effective_dob = pick("dob", user.get("dob"))
+        effective_gender = pick("gender", user.get("gender"))
+        effective_occupation = pick("occupation", user.get("occupation"))
+        effective_address = pick("address", user.get("address"))
+        effective_nominee = pick("nominee", user.get("nominee"))
+        effective_guarantor = pick("guarantor", user.get("guarantor"))
+
         return {
             "user_id": str(user["_id"]),
             "name": user.get("name"),
@@ -206,16 +233,21 @@ class UserService:
                 str(user.get("approved_by_manager_id"))
                 if user.get("approved_by_manager_id") else None
             ),
+            "kyc_source": "MANAGER_DRAFT" if draft_active else "SUBMITTED",
+            "kyc_draft_updated_at": (
+                user.get("kyc_review_draft_updated_at").isoformat()
+                if user.get("kyc_review_draft_updated_at") else None
+            ),
 
             "kyc": {
-                "aadhaar": self._mask_aadhaar(user.get("aadhaar")),
-                "pan": self._mask_pan(user.get("pan")),
-                "dob": user.get("dob").isoformat() if user.get("dob") else None,
-                "gender": user.get("gender"),
-                "occupation": user.get("occupation"),
-                "address": user.get("address"),
-                "nominee": user.get("nominee"),
-                "guarantor": user.get("guarantor")
+                "aadhaar": self._mask_aadhaar(effective_aadhaar),
+                "pan": self._mask_pan(effective_pan),
+                "dob": effective_dob.isoformat() if effective_dob else None,
+                "gender": effective_gender,
+                "occupation": effective_occupation,
+                "address": effective_address,
+                "nominee": effective_nominee,
+                "guarantor": effective_guarantor
             } if user.get("kyc_status") == KYCStatus.COMPLETED else None
         }
 

@@ -193,3 +193,39 @@ class AccountService:
     async def list_transactions(self, user_id: str, limit: int = 50):
         transactions = await self.tx_repo.list_by_user(user_id, skip=0, limit=limit)
         return serialize_mongo(transactions)
+
+    async def list_transactions_paged(
+        self,
+        user_id: str,
+        *,
+        skip: int = 0,
+        limit: int = 50,
+        tx_type: str | None = None,
+        start=None,
+        end=None
+    ):
+        tx_type_norm = (tx_type or "").strip().upper() or None
+        if tx_type_norm and tx_type_norm not in ("CREDIT", "DEBIT"):
+            raise ValueError("Invalid transaction type filter")
+
+        items = await self.tx_repo.list_by_user(
+            user_id,
+            skip=skip,
+            limit=limit,
+            tx_type=tx_type_norm,
+            start=start,
+            end=end
+        )
+        total = await self.tx_repo.count_by_user(
+            user_id,
+            tx_type=tx_type_norm,
+            start=start,
+            end=end
+        )
+
+        return {
+            "transactions": serialize_mongo(items),
+            "total": total,
+            "skip": skip,
+            "limit": limit,
+        }
