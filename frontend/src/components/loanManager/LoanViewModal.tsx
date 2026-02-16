@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useToast } from "../../context/ToastContext";
 import type { LoanApplicationDTO } from "../../types/loan";
 import { LoanManagerService } from "../../services/loanManager.service";
+import DocumentViewerModal from "./DocumentViewerModal";
 
 interface Props {
   loan: LoanApplicationDTO;
@@ -20,6 +21,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
   const [actionError, setActionError] = useState<string | null>(null);
   const [finalInterest, setFinalInterest] = useState<number | "">(loan.interest_rate ?? "");
   const [finalTenure, setFinalTenure] = useState<number | "">(loan.tenure_months ?? "");
+  const [viewingDocument, setViewingDocument] = useState(false);
 
   const isEscalated = (loan as any).escalated ?? false;
   const status = (loan as any).loan_status ?? loan.loan_status ?? null;
@@ -173,6 +175,18 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           <div><strong>Disbursed:</strong> {loan.disbursed ? `Yes (${loan.disbursed_at ?? "-"})` : "No"}</div>
         </div>
 
+        {loan.income_slip_url && (
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded">
+            <p className="text-sm text-gray-700 mb-2"><strong>Income Slip Document:</strong></p>
+            <button
+              onClick={() => setViewingDocument(true)}
+              className="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700 transition"
+            >
+              View Document
+            </button>
+          </div>
+        )}
+
         <div className="mb-4">
           <label className="block text-sm font-medium mb-1">Reason (for Reject / Escalate)</label>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} className="w-full border rounded p-2" rows={3} />
@@ -219,6 +233,14 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
         </div>
       </div>
+
+      {viewingDocument && loan.income_slip_url && (
+        <DocumentViewerModal
+          documentUrl={loan.income_slip_url}
+          documentName="Income Slip"
+          onClose={() => setViewingDocument(false)}
+        />
+      )}
     </div>
   );
 };

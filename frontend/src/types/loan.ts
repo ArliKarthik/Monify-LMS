@@ -34,6 +34,7 @@ export interface LoanApplicationDTO {
   finalized_at?: string | null;
   disbursed?: boolean;
   disbursed_at?: string | null;
+  income_slip_url?: string | null;
 
   // existing fields
   loan_status: "PENDING" | "APPROVED" | "REJECTED";

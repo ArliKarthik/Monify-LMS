@@ -20,16 +20,16 @@ const steps: ProcessStep[] = [
   {
     number: 2,
     title: 'Complete KYC',
-    description: 'Submit identity and address verification documents',
+    description: 'Submit identity and address documents',
     icon: '✅',
     duration: '5 min',
   },
   {
     number: 3,
-    title: 'Bank Manager Approval',
+    title: 'Instant Approval',
     description: 'Get verified by our bank manager team',
     icon: '👤',
-    duration: '24 hrs',
+    duration: '10 - 12 hrs',
   },
   {
     number: 4,
