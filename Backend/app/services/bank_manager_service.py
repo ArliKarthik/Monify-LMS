@@ -263,22 +263,55 @@ class BankManagerService:
         if user.get("kyc_status") != KYCStatus.COMPLETED:
             raise ValueError("KYC not completed")
 
-        # if user.get("approval_status") != UserApprovalStatus.PENDING:
-        #     raise ValueError("User already processed")
+        approval_status = user.get("approval_status")
+        if approval_status not in (UserApprovalStatus.PENDING, UserApprovalStatus.APPROVED):
+            raise ValueError("User is not editable in the current state")
 
         draft_payload = dict(draft)
         dob = draft_payload.get("dob")
         if isinstance(dob, date) and not isinstance(dob, datetime):
             draft_payload["dob"] = datetime.combine(dob, datetime.min.time())
 
+        # While pending, manager saves a draft for the user to review (and for approval apply).
+        if approval_status == UserApprovalStatus.PENDING:
+            await self.user_repo.collection.update_one(
+                {"_id": user["_id"]},
+                {"$set": {
+                    "kyc_review_draft": draft_payload,
+                    "kyc_review_draft_updated_at": datetime.utcnow(),
+                    "kyc_review_draft_by": manager_id
+                }}
+            )
+            return {"mode": "DRAFT_SAVED"}
+
+        # After approval, user profile is locked. Any manager edits should directly update
+        # the user's stored KYC so it reflects immediately in /users/me/details.
+        update_data = {
+            "aadhaar": draft_payload.get("aadhaar") or user.get("aadhaar"),
+            "pan": draft_payload.get("pan") or user.get("pan"),
+            "dob": draft_payload.get("dob") or user.get("dob"),
+            "gender": draft_payload.get("gender") or user.get("gender"),
+            "occupation": draft_payload.get("occupation") or user.get("occupation"),
+            "address": draft_payload.get("address") or user.get("address"),
+            "nominee": draft_payload.get("nominee") if "nominee" in draft_payload else user.get("nominee"),
+            "guarantor": draft_payload.get("guarantor") if "guarantor" in draft_payload else user.get("guarantor"),
+            "updated_at": datetime.utcnow(),
+        }
+        await self.user_repo.update_kyc(user_id, update_data)
         await self.user_repo.collection.update_one(
             {"_id": user["_id"]},
-            {"$set": {
-                "kyc_review_draft": draft_payload,
-                "kyc_review_draft_updated_at": datetime.utcnow(),
-                "kyc_review_draft_by": manager_id
-            }}
+            {"$unset": {"kyc_review_draft": "", "kyc_review_draft_updated_at": "", "kyc_review_draft_by": ""}}
         )
+
+        await self.audit_repo.create({
+            "actor_id": manager_id,
+            "actor_role": "BANK_MANAGER",
+            "action": "KYC_UPDATED_AFTER_APPROVAL",
+            "entity_type": "USER",
+            "entity_id": user_id,
+            "timestamp": datetime.utcnow()
+        })
+        return {"mode": "KYC_UPDATED"}
 
     async def generate_account_details(self, manager_id: str, user_id: str):
         user = await self.user_repo.find_by_id(user_id)

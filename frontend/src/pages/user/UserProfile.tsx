@@ -264,6 +264,11 @@ const UserProfile = () => {
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
+      {isLocked && (
+        <div className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          Your account is approved and your profile is now locked. To request changes, contact your Bank Manager using the Contact button.
+        </div>
+      )}
       {user.kycStatus !== "COMPLETED" && (
         <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
           Please complete KYC now. After submission, Bank Manager will approve or reject your account.

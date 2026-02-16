@@ -46,11 +46,25 @@ class TransactionRepository:
         self,
         user_id: str,
         skip: int = 0,
-        limit: int = 50
+        limit: int = 50,
+        *,
+        tx_type: Optional[str] = None,
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None
     ):
+        query: dict = {"user_id": ObjectId(user_id)}
+        if tx_type:
+            query["type"] = tx_type
+        if start or end:
+            query["created_at"] = {}
+            if start:
+                query["created_at"]["$gte"] = start
+            if end:
+                query["created_at"]["$lt"] = end
+
         cursor = (
             self.collection
-            .find({"user_id": ObjectId(user_id)})
+            .find(query)
             .sort("created_at", -1)
             .skip(skip)
             .limit(limit)
@@ -62,10 +76,25 @@ class TransactionRepository:
 
         return transactions
 
-    async def count_by_user(self, user_id: str):
-        return await self.collection.count_documents(
-            {"user_id": ObjectId(user_id)}
-        )
+    async def count_by_user(
+        self,
+        user_id: str,
+        *,
+        tx_type: Optional[str] = None,
+        start: Optional[datetime] = None,
+        end: Optional[datetime] = None
+    ):
+        query: dict = {"user_id": ObjectId(user_id)}
+        if tx_type:
+            query["type"] = tx_type
+        if start or end:
+            query["created_at"] = {}
+            if start:
+                query["created_at"]["$gte"] = start
+            if end:
+                query["created_at"]["$lt"] = end
+
+        return await self.collection.count_documents(query)
 
 
     async def list_by_loan(

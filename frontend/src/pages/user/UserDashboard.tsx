@@ -9,6 +9,7 @@ import ContactBankManager from "../../components/user/ContactBankManager";
 import ButtonLoader from "../../components/loaders/ButtonLoader";
 import CircularLoader from "../../components/loaders/CircularLoader";
 import { SkeletonCard, SkeletonTable } from "../../components/loaders";
+import Pagination from "../../components/common/Pagination";
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   const maybe = error as { response?: { data?: { detail?: string } } };
@@ -31,13 +32,77 @@ const UserDashboard = () => {
   const [processing, setProcessing] = useState(false);
   const [showTransactions, setShowTransactions] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [txLoading, setTxLoading] = useState(false);
+  const [txPage, setTxPage] = useState(1);
+  const [txPageSize, setTxPageSize] = useState(10);
+  const [txTotal, setTxTotal] = useState(0);
+  const [txTypeFilter, setTxTypeFilter] = useState<"ALL" | "CREDIT" | "DEBIT">("ALL");
+  const getCurrentMonth = () => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    return `${y}-${m}`; // YYYY-MM
+  };
+  const [txMonth, setTxMonth] = useState(() => getCurrentMonth());
+  const [txDay, setTxDay] = useState(""); // YYYY-MM-DD
 
   const navigate = useNavigate();
   const toast = useToast();
 
-  const refreshTransactions = async () => {
-    const tx = await AccountService.getTransactions(100);
-    setTransactions(Array.isArray(tx) ? tx : []);
+  const toLocalYMD = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  const getMonthRange = (ym: string) => {
+    const [yStr, mStr] = String(ym || "").split("-");
+    const y = Number(yStr);
+    const m = Number(mStr);
+    if (!y || !m || m < 1 || m > 12) return { from: undefined as string | undefined, to: undefined as string | undefined };
+    const start = new Date(y, m - 1, 1);
+    const end = new Date(y, m, 0);
+    return { from: toLocalYMD(start), to: toLocalYMD(end) };
+  };
+
+  const refreshTransactions = async (opts?: {
+    page?: number;
+    txType?: "ALL" | "CREDIT" | "DEBIT";
+    month?: string;
+    day?: string;
+    pageSize?: number;
+  }) => {
+    const page = Math.max(1, opts?.page ?? txPage);
+    const nextType = opts?.txType ?? txTypeFilter;
+    const nextMonth = opts?.month ?? txMonth;
+    const nextDay = ((opts?.day ?? txDay) || "").trim();
+    const nextPageSize = opts?.pageSize ?? txPageSize;
+
+    const range = getMonthRange(nextMonth);
+    const day = nextDay;
+    const dateFrom = day ? day : range.from;
+    const dateTo = day ? day : range.to;
+
+    setTxLoading(true);
+    try {
+      const res = await AccountService.getTransactionsPaged({
+        page,
+        pageSize: nextPageSize,
+        txType: nextType,
+        dateFrom,
+        dateTo,
+      });
+      setTransactions(Array.isArray(res.transactions) ? res.transactions : []);
+      setTxTotal(Number(res.total || 0));
+      setTxPage(page);
+    } catch (e: unknown) {
+      setTransactions([]);
+      setTxTotal(0);
+      toast.push({ type: "error", message: getErrorMessage(e, "Failed to load transactions") });
+    } finally {
+      setTxLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -97,7 +162,7 @@ const UserDashboard = () => {
           } catch {
             // optional
           }
-          await refreshTransactions();
+          await refreshTransactions({ page: 1 });
         } catch {
           setTransactions([]);
         }
@@ -109,6 +174,8 @@ const UserDashboard = () => {
     };
 
     loadDashboard();
+    // refreshTransactions is intentionally excluded: it depends on UI filter state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate, toast]);
 
   const handleAmountAction = async () => {
@@ -134,7 +201,9 @@ const UserDashboard = () => {
       setBalanceVisible(true);
       setAmount("");
       setDigiPin("");
-      await refreshTransactions();
+      if (showTransactions) {
+        await refreshTransactions();
+      }
       toast.push({
         type: "success",
         message:
@@ -406,8 +475,12 @@ const UserDashboard = () => {
         <button
           type="button"
           onClick={async () => {
-            await refreshTransactions();
-            setShowTransactions((v) => !v);
+            const next = !showTransactions;
+            setShowTransactions(next);
+            if (next) {
+              setTxPage(1);
+              await refreshTransactions({ page: 1 });
+            }
           }}
           className="px-4 py-2 border rounded"
         >
@@ -415,47 +488,162 @@ const UserDashboard = () => {
         </button>
 
         {showTransactions && (
-          <div className="overflow-x-auto border rounded">
-            {transactions.length === 0 ? (
-              <div className="p-4 text-sm text-gray-500">No transactions found.</div>
-            ) : (
-              <table className="w-full text-sm">
-                <thead className="bg-gray-100">
-                  <tr>
-                    <th className="px-3 py-2 text-left">Date & Time</th>
-                    <th className="px-3 py-2 text-left">Type</th>
-                    <th className="px-3 py-2 text-left">Reference</th>
-                    <th className="px-3 py-2 text-left">Amount</th>
-                    <th className="px-3 py-2 text-left">Balance After</th>
-                    <th className="px-3 py-2 text-left">Loan ID</th>
-                    <th className="px-3 py-2 text-left">Loan Manager ID</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.map((tx) => (
-                    <tr key={tx.id} className="border-t">
-                      <td className="px-3 py-2">
-                        {tx.date ? new Date(tx.date).toLocaleString("en-IN") : "-"}
-                      </td>
-                      <td className="px-3 py-2">{tx.type || "-"}</td>
-                      <td className="px-3 py-2">{tx.reference || "-"}</td>
-                      <td className="px-3 py-2">
-                        {typeof tx.amount === "number"
-                          ? `Rs. ${Number(tx.amount).toLocaleString("en-IN")}`
-                          : "-"}
-                      </td>
-                      <td className="px-3 py-2">
-                        {typeof tx.balanceAfter === "number"
-                          ? `Rs. ${Number(tx.balanceAfter).toLocaleString("en-IN")}`
-                          : "-"}
-                      </td>
-                      <td className="px-3 py-2">{tx.loanId || "-"}</td>
-                      <td className="px-3 py-2">{tx.managerId || "-"}</td>
-                    </tr>
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Type</label>
+                <select
+                  value={txTypeFilter}
+                  onChange={async (e) => {
+                    const v = e.target.value as "ALL" | "CREDIT" | "DEBIT";
+                    setTxTypeFilter(v);
+                    setTxPage(1);
+                    await refreshTransactions({ page: 1, txType: v });
+                  }}
+                  className="w-full border rounded px-3 py-2 bg-white"
+                >
+                  <option value="ALL">All</option>
+                  <option value="CREDIT">Credit</option>
+                  <option value="DEBIT">Debit</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Month</label>
+                <input
+                  type="month"
+                  value={txMonth}
+                  onChange={async (e) => {
+                    const v = e.target.value;
+                    setTxMonth(v);
+                    setTxDay("");
+                    setTxPage(1);
+                    await refreshTransactions({ page: 1, month: v, day: "" });
+                  }}
+                  className="w-full border rounded px-3 py-2 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Day (Optional)</label>
+                <input
+                  type="date"
+                  value={txDay}
+                  onChange={async (e) => {
+                    const v = e.target.value;
+                    setTxDay(v);
+                    setTxPage(1);
+                    await refreshTransactions({ page: 1, day: v });
+                  }}
+                  className="w-full border rounded px-3 py-2 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Rows</label>
+                <select
+                  value={txPageSize}
+                  onChange={async (e) => {
+                    const v = Number(e.target.value);
+                    setTxPageSize(v);
+                    setTxPage(1);
+                    await refreshTransactions({ page: 1, pageSize: v });
+                  }}
+                  className="w-full border rounded px-3 py-2 bg-white"
+                >
+                  {[10, 25, 50, 100].map((n) => (
+                    <option key={n} value={n}>
+                      {n} / page
+                    </option>
                   ))}
-                </tbody>
-              </table>
-            )}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs text-gray-500">
+                {txTotal ? `Total: ${Number(txTotal).toLocaleString("en-IN")}` : "Total: 0"}
+              </div>
+              <button
+                type="button"
+                className="px-3 py-2 border rounded text-sm hover:bg-gray-50"
+                onClick={async () => {
+                  const month = getCurrentMonth();
+                  setTxTypeFilter("ALL");
+                  setTxMonth(month);
+                  setTxDay("");
+                  setTxPageSize(10);
+                  setTxPage(1);
+                  await refreshTransactions({
+                    page: 1,
+                    txType: "ALL",
+                    month,
+                    day: "",
+                    pageSize: 10,
+                  });
+                }}
+                disabled={
+                  txTypeFilter === "ALL" &&
+                  txDay === "" &&
+                  txMonth === getCurrentMonth() &&
+                  txPageSize === 10
+                }
+              >
+                Clear Filters
+              </button>
+            </div>
+
+            <div className="overflow-x-auto border rounded">
+              {txLoading ? (
+                <div className="p-4 text-sm text-gray-500">Loading transactions...</div>
+              ) : transactions.length === 0 ? (
+                <div className="p-4 text-sm text-gray-500">No transactions found.</div>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-100">
+                    <tr>
+                      <th className="px-3 py-2 text-left">Date & Time</th>
+                      <th className="px-3 py-2 text-left">Type</th>
+                      <th className="px-3 py-2 text-left">Reference</th>
+                      <th className="px-3 py-2 text-left">Amount</th>
+                      <th className="px-3 py-2 text-left">Balance After</th>
+                      <th className="px-3 py-2 text-left">Loan ID</th>
+                      <th className="px-3 py-2 text-left">Loan Manager ID</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {transactions.map((tx) => (
+                      <tr key={tx.id} className="border-t">
+                        <td className="px-3 py-2">
+                          {tx.date ? new Date(tx.date).toLocaleString("en-IN") : "-"}
+                        </td>
+                        <td className="px-3 py-2">{tx.type || "-"}</td>
+                        <td className="px-3 py-2">{tx.reference || "-"}</td>
+                        <td className="px-3 py-2">
+                          {typeof tx.amount === "number"
+                            ? `Rs. ${Number(tx.amount).toLocaleString("en-IN")}`
+                            : "-"}
+                        </td>
+                        <td className="px-3 py-2">
+                          {typeof tx.balanceAfter === "number"
+                            ? `Rs. ${Number(tx.balanceAfter).toLocaleString("en-IN")}`
+                            : "-"}
+                        </td>
+                        <td className="px-3 py-2">{tx.loanId || "-"}</td>
+                        <td className="px-3 py-2">{tx.managerId || "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="flex justify-center py-2">
+              <Pagination
+                currentPage={txPage}
+                totalPages={Math.max(1, Math.ceil((txTotal || 0) / txPageSize))}
+                onPageChange={async (p) => {
+                  await refreshTransactions({ page: p });
+                }}
+              />
+            </div>
           </div>
         )}
       </div>
