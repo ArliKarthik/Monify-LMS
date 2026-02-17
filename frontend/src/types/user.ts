@@ -24,6 +24,7 @@ export interface User {
   accountStatus?: AccountStatus;      // maps to approval_status
   kycStatus?: KYCStatus;              // COMPLETED is correct
   deletionRequestStatus?: "APPROVE" | "REJECT";
+  deletionRequested?: boolean;
   createdAt?: string;
   isMinor?: boolean;
   has_digi_pin?: boolean;
