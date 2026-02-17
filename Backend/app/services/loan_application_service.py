@@ -66,6 +66,22 @@ class LoanApplicationService:
         if not window or window <= 0:
             return False
         return datetime.utcnow() - created_at > timedelta(hours=window)
+
+    def _validate_loan_amount_range(self, loan_amount: float):
+        eligible_min = 1
+        eligible_max = 5_000_000
+        if loan_amount < eligible_min or loan_amount > eligible_max:
+            raise ValueError(
+                f"Loan amount must be between Rs.{eligible_min:,} and Rs.{eligible_max:,}"
+            )
+        return eligible_min, eligible_max
+
+    def _get_eligibility_level(self, decision: SystemDecision) -> str:
+        if decision == SystemDecision.AUTO_APPROVED:
+            return "HIGH"
+        if decision == SystemDecision.MANUAL_REVIEW:
+            return "MEDIUM"
+        return "LOW"
  
     # -------------------------------------------------
     # CREATE LOAN APPLICATION
@@ -133,13 +149,7 @@ class LoanApplicationService:
         # Validate that KYC completed and approved before preview/apply
         await self._validate_user_eligibility(user)
 
-        eligible_min = 1
-        eligible_max = 5_000_000
-
-        if payload.loan_amount < eligible_min or payload.loan_amount > eligible_max:
-            raise ValueError(
-                f"Loan amount must be between ₹{eligible_min:,} and ₹{eligible_max:,}"
-            )
+        eligible_min, eligible_max = self._validate_loan_amount_range(payload.loan_amount)
 
         cibil = calculate_cibil(payload.dict())
         decision = await self.credit_rule_service.evaluate_cibil(cibil)
@@ -156,6 +166,25 @@ class LoanApplicationService:
             "system_decision": decision,
             "interest_rate": interest,
             "emi": emi,
+            "eligible_min_amount": eligible_min,
+            "eligible_max_amount": eligible_max
+        }
+
+    # -------------------------------------------------
+    # PUBLIC CIBIL CHECK (homepage pre-check) - NO AUTH
+    # -------------------------------------------------
+    async def public_cibil_check(self, payload):
+        eligible_min, eligible_max = self._validate_loan_amount_range(payload.loan_amount)
+
+        cibil = calculate_cibil(payload.dict())
+        decision = await self.credit_rule_service.evaluate_cibil(cibil)
+        interest = await self.credit_rule_service.get_interest_rate(cibil)
+
+        return {
+            "cibil_score": cibil,
+            "system_decision": decision,
+            "eligibility_level": self._get_eligibility_level(decision),
+            "interest_rate": interest,
             "eligible_min_amount": eligible_min,
             "eligible_max_amount": eligible_max
         }
@@ -396,3 +425,4 @@ class LoanApplicationService:
                 "You already have an existing pending/active loan. "
                 "Close the current loan before applying for a new one."
             )
+

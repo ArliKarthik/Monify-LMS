@@ -29,6 +29,90 @@ interface LoanApplicationProps {
   user: User;
 }
 
+type LoanProgressStep = {
+  key: string;
+  label: string;
+};
+
+const LOAN_PROGRESS_STEPS: LoanProgressStep[] = [
+  { key: "PENDING", label: "Pending" },
+  { key: "REVIEWED", label: "Reviewed" },
+  { key: "DECISION", label: "Approved / Rejected" },
+  { key: "ESCALATED", label: "Escalated" },
+  { key: "FINALIZED", label: "Finalized" },
+];
+
+const normalize = (value?: string) => String(value || "").toUpperCase().trim();
+
+const getLoanProgressStepIndex = (status?: string, systemDecision?: string) => {
+  const s = normalize(status);
+  const d = normalize(systemDecision);
+
+  if (s === "FINALIZED" || s === "CLOSED") return 4;
+  if (s === "ESCALATED") return 3;
+  if (["APPROVED", "REJECTED", "AUTO_REJECTED"].includes(s)) return 2;
+  if (["MANUAL_REVIEW", "UNDER_REVIEW"].includes(s)) return 1;
+  if (s === "PENDING") {
+    if (d === "MANUAL_REVIEW") return 1;
+    if (d === "AUTO_APPROVED" || d === "AUTO_REJECTED") return 2;
+    return 0;
+  }
+  return 0;
+};
+
+const LoanProgressBar = ({
+  status,
+  systemDecision,
+}: {
+  status?: string;
+  systemDecision?: string;
+}) => {
+  const currentIndex = getLoanProgressStepIndex(status, systemDecision);
+  const normalizedStatus = normalize(status);
+
+  return (
+    <div className="min-w-[420px]">
+      <div className="flex items-center">
+        {LOAN_PROGRESS_STEPS.map((step, index) => {
+          const done = index <= currentIndex;
+          const isCurrent = index === currentIndex;
+          return (
+            <div key={step.key} className="flex items-center flex-1">
+              <div
+                className={`h-7 w-7 rounded-full border-2 flex items-center justify-center text-[10px] font-bold ${
+                  done
+                    ? "bg-green-600 border-green-600 text-white"
+                    : "bg-white border-gray-300 text-gray-500"
+                } ${isCurrent ? "ring-2 ring-green-200" : ""}`}
+                title={step.label}
+              >
+                {index + 1}
+              </div>
+              {index < LOAN_PROGRESS_STEPS.length - 1 && (
+                <div
+                  className={`h-1 flex-1 mx-1 rounded ${
+                    index < currentIndex ? "bg-green-600" : "bg-gray-200"
+                  }`}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 grid grid-cols-5 gap-1 text-[10px] text-gray-600">
+        {LOAN_PROGRESS_STEPS.map((step) => (
+          <div key={step.key} className="text-center leading-tight">
+            {step.label}
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-gray-600">
+        Current status: <span className="font-semibold">{normalizedStatus || "PENDING"}</span>
+      </p>
+    </div>
+  );
+};
+
 const LoanApplication = ({ user }: LoanApplicationProps) => {
   const [showApplyLoan, setShowApplyLoan] = useState(false);
   const [showLoanStatus, setShowLoanStatus] = useState(false);
@@ -296,6 +380,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                     <th className="px-3 py-2 text-left">Tenure</th>
                     <th className="px-3 py-2 text-left">Status</th>
                     <th className="px-3 py-2 text-left">Decision</th>
+                    <th className="px-3 py-2 text-left">Process</th>
                     <th className="px-3 py-2 text-left">Interest Rate</th>
                     <th className="px-3 py-2 text-left">Applied At</th>
                     <th className="px-3 py-2 text-left">Action</th>
@@ -326,6 +411,9 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                         </span>
                       </td>
                       <td className="px-3 py-2">{loan.system_decision || "-"}</td>
+                      <td className="px-3 py-2">
+                        <LoanProgressBar status={loan.status} systemDecision={loan.system_decision} />
+                      </td>
                       <td className="px-3 py-2">
                         {loan.interest_rate ? `${Number(loan.interest_rate).toFixed(2)}%` : "-"}
                       </td>
@@ -513,6 +601,14 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                 <div className="text-sm text-red-600">{detailsError}</div>
               ) : loanDetails ? (
                 <>
+                  <div className="rounded border p-3 bg-gray-50">
+                    <div className="text-xs text-gray-500 mb-2">Loan Process</div>
+                    <LoanProgressBar
+                      status={loanDetails.application_status || undefined}
+                      systemDecision={loanDetails.system_decision || undefined}
+                    />
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="rounded border p-3">
                       <div className="text-xs text-gray-500">Loan Amount</div>

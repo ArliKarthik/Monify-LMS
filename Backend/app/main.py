@@ -22,6 +22,7 @@ from app.routers.repayment import router as repayment_router
 from app.routers.audit import router as audit_router
 from app.routers.uploads import router as uploads_router
 from app.routers.queries import router as queries_router
+from app.routers.public import router as public_router
 
 # ============================================
 # APP INITIALIZATION
@@ -181,3 +182,4 @@ app.include_router(account_router,  tags=["Accounts"])
 app.include_router(repayment_router,  tags=["Repayments"])
 app.include_router(uploads_router, tags=["Uploads"])
 app.include_router(queries_router, tags=["Queries"])
+app.include_router(public_router, tags=["Public"])

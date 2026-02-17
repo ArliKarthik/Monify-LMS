@@ -114,6 +114,7 @@ const UserProfile = () => {
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docUploading, setDocUploading] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
+  const [kycAcceptanceChecked, setKycAcceptanceChecked] = useState(false);
 
   const toast = useToast();
 
@@ -166,6 +167,25 @@ const UserProfile = () => {
   }, []);
 
   const isLocked = useMemo(() => user?.accountStatus === "APPROVED", [user]);
+  const isFirstKycSubmission = user?.kycStatus !== "COMPLETED";
+  const canUploadKycDocs = !isLocked && isFirstKycSubmission;
+  const uploadedDocTypes = useMemo(
+    () => new Set(documents.map((d) => String(d.doc_type || "").toUpperCase())),
+    [documents]
+  );
+  const missingMandatoryDocs = useMemo(
+    () => ["AADHAAR", "PAN"].filter((d) => !uploadedDocTypes.has(d)),
+    [uploadedDocTypes]
+  );
+  const hasMandatoryDocs = missingMandatoryDocs.length === 0;
+  const selectedDocAlreadyUploaded = uploadedDocTypes.has(docType);
+
+  useEffect(() => {
+    if (!canUploadKycDocs) return;
+    if (missingMandatoryDocs.length > 0) {
+      setDocType(missingMandatoryDocs[0] as IdentityDocType);
+    }
+  }, [canUploadKycDocs, missingMandatoryDocs]);
 
   const handleSave = async () => {
     if (!user) {
@@ -177,11 +197,23 @@ const UserProfile = () => {
       return;
     }
 
-    const isFirstKycSubmission = user.kycStatus !== "COMPLETED";
-
     if (isFirstKycSubmission) {
       if (!isValidAadhaarDigits(form.aadhaar)) {
         toast.push({ type: "error", message: "Enter Aadhaar in XXXX-XXXX-XXXX format" });
+        return;
+      }
+      if (!kycAcceptanceChecked) {
+        toast.push({
+          type: "error",
+          message: "Please accept the KYC declaration before submitting.",
+        });
+        return;
+      }
+      if (!hasMandatoryDocs) {
+        toast.push({
+          type: "error",
+          message: `Upload mandatory documents before KYC submission: ${missingMandatoryDocs.join(", ")}.`,
+        });
         return;
       }
     }
@@ -202,6 +234,14 @@ const UserProfile = () => {
       toast.push({ type: "error", message: "Occupation is required" });
       return;
     }
+    if (!form.address.line1.trim()) {
+      toast.push({ type: "error", message: "Address line is required" });
+      return;
+    }
+    if (!form.address.city.trim()) {
+      toast.push({ type: "error", message: "Address city is required" });
+      return;
+    }
 
     const normalizedState =
       stateNameByLower.get((form.address.state || "").trim().toLowerCase()) || "";
@@ -213,6 +253,18 @@ const UserProfile = () => {
       toast.push({ type: "error", message: "Address pincode is required" });
       return;
     }
+    if (!form.nominee.name.trim() || !form.nominee.relation.trim()) {
+      toast.push({ type: "error", message: "Nominee details are required" });
+      return;
+    }
+    if (
+      !form.guarantor.name.trim() ||
+      !form.guarantor.relation.trim() ||
+      !form.guarantor.contact_no.trim()
+    ) {
+      toast.push({ type: "error", message: "Guarantor details are required" });
+      return;
+    }
 
     try {
       setSaving(true);
@@ -220,6 +272,7 @@ const UserProfile = () => {
       // Store canonical state name (proper casing) before sending.
       const payloadForm = {
         ...form,
+        gender: form.gender as "MALE" | "FEMALE" | "OTHER",
         aadhaar: aadhaarRaw,
         address: {
           ...form.address,
@@ -271,7 +324,7 @@ const UserProfile = () => {
       )}
       {user.kycStatus !== "COMPLETED" && (
         <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-          Please complete KYC now. After submission, Bank Manager will approve or reject your account.
+          Please complete KYC now. Upload real and valid documents. After KYC submission, documents are locked and the process moves forward only after Bank Manager approval.
         </div>
       )}
       {user.kycStatus === "COMPLETED" && user.accountStatus === "PENDING" && (
@@ -633,8 +686,13 @@ const UserProfile = () => {
       <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Documents</h2>
 
-        {!isLocked && (
+        {canUploadKycDocs && (
           <div className="space-y-3 mb-5">
+            {missingMandatoryDocs.length > 0 && (
+              <div className="rounded border border-blue-200 bg-blue-50 p-2 text-sm text-blue-800">
+                Mandatory documents pending: <strong>{missingMandatoryDocs.join(", ")}</strong>
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <select
                 value={docType}
@@ -660,6 +718,12 @@ const UserProfile = () => {
               <button
                 type="button"
                 onClick={async () => {
+                  if (selectedDocAlreadyUploaded) {
+                    setDocError(
+                      `${docType} document is already uploaded. Please choose a different document type.`
+                    );
+                    return;
+                  }
                   if (!docFile) {
                     setDocError("Please choose a file to upload");
                     return;
@@ -679,15 +743,25 @@ const UserProfile = () => {
                   }
                 }}
                 className="px-4 py-2 bg-green-600 text-white rounded-lg disabled:opacity-50"
-                disabled={docUploading}
+                disabled={docUploading || selectedDocAlreadyUploaded}
               >
                 {docUploading ? "Uploading..." : "Upload"}
               </button>
             </div>
+            {selectedDocAlreadyUploaded && (
+              <div className="text-sm text-amber-700">
+                {docType} is already uploaded. Select another type (for KYC, both AADHAAR and PAN are required).
+              </div>
+            )}
             {docError && <div className="text-sm text-red-600">{docError}</div>}
             <div className="text-xs text-gray-500">
-              Allowed: PDF, DOC, DOCX, JPG, JPEG, PNG (max 10MB)
+              Allowed: PDF, DOC, DOCX, JPG, JPEG, PNG (max 10MB). Mandatory before KYC submit: AADHAAR and PAN.
             </div>
+          </div>
+        )}
+        {!canUploadKycDocs && (
+          <div className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            Documents are locked after KYC submission and cannot be edited.
           </div>
         )}
 
@@ -733,6 +807,28 @@ const UserProfile = () => {
           )}
         </div>
       </section>
+
+      {isFirstKycSubmission && (
+        <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6 space-y-3">
+          <h3 className="text-lg font-semibold text-gray-900">KYC Acceptance</h3>
+          <label className="flex items-start gap-2 text-sm text-gray-800">
+            <input
+              type="checkbox"
+              checked={kycAcceptanceChecked}
+              onChange={(e) => setKycAcceptanceChecked(e.target.checked)}
+              className="mt-1"
+            />
+            <span>I confirm that the information provided is true and correct.</span>
+          </label>
+          <ul className="text-sm text-gray-700 list-disc pl-5 space-y-1">
+            <li>All fields are mandatory for KYC submission.</li>
+            <li>Documents upload is mandatory.</li>
+            <li>Documents submitted once cannot be edited.</li>
+            <li>Upload real documents only.</li>
+            <li>Process moves forward after Bank Manager approval.</li>
+          </ul>
+        </section>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 justify-end">
         {!isLocked && (
