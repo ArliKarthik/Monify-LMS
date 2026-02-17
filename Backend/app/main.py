@@ -22,7 +22,7 @@ from app.routers.repayment import router as repayment_router
 from app.routers.audit import router as audit_router
 from app.routers.uploads import router as uploads_router
 from app.routers.queries import router as queries_router
-from app.routers.public import router as public_router
+from app.routers.homepage_cibil import router as homepage_cibil_router
 
 # ============================================
 # APP INITIALIZATION
@@ -124,6 +124,18 @@ async def ensure_indexes():
             },
         ])
 
+    # Homepage lead capture anti-spam: unique phone/email per day
+    await db.homepage_cibil_leads.create_index(
+        [("phone", 1), ("day", 1)],
+        unique=True,
+        name="uniq_homepage_cibil_phone_day"
+    )
+    await db.homepage_cibil_leads.create_index(
+        [("email", 1), ("day", 1)],
+        unique=True,
+        name="uniq_homepage_cibil_email_day"
+    )
+
 # ============================================
 # CORS CONFIGURATION
 # ============================================
@@ -182,4 +194,4 @@ app.include_router(account_router,  tags=["Accounts"])
 app.include_router(repayment_router,  tags=["Repayments"])
 app.include_router(uploads_router, tags=["Uploads"])
 app.include_router(queries_router, tags=["Queries"])
-app.include_router(public_router, tags=["Public"])
+app.include_router(homepage_cibil_router, tags=["Public - CIBIL"])
