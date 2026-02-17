@@ -1,19 +1,15 @@
 from pydantic import BaseModel, Field, HttpUrl, field_validator
-from app.enums.loan import LoanType,LoanApplicationStatus,SystemDecision
+from app.enums.loan import LoanType, LoanApplicationStatus, SystemDecision
 from typing import Optional
-
-
-from pydantic import BaseModel, Field, HttpUrl, field_validator
-from app.enums.loan import LoanType
 
 class LoanApplicationCreateRequest(BaseModel):
     loan_type: LoanType
 
     loan_amount: float = Field(
         ...,
-        gt=0,
+        ge=1,
         le=5_000_000,
-        description="Loan amount must be > 0 and <= 50 lakhs"
+        description="Loan amount must be between 1 and 50 lakhs"
     )
 
     tenure_months: int = Field(
@@ -33,13 +29,15 @@ class LoanApplicationCreateRequest(BaseModel):
 
     monthly_income: float = Field(
         ...,
-        gt=0,
-        description="Monthly income must be positive"
+        ge=1,
+        le=1_000_000,
+        description="Monthly income must be between 1 and 10 lakhs"
     )
 
     occupation: str = Field(
         ...,
-        min_length=2
+        min_length=1,
+        max_length=25
     )
 
     pending_emis: int = Field(
@@ -62,11 +60,32 @@ class LoanApplicationCreateRequest(BaseModel):
 
 
 class LoanPreviewRequest(BaseModel):
-    loan_amount: float = Field(..., gt=0, description="Loan amount must be > 0")
+    loan_amount: float = Field(..., ge=1, le=5_000_000, description="Loan amount must be between 1 and 50 lakhs")
     tenure_months: int = Field(..., ge=1, le=360, description="Tenure must be between 1 and 360 months")
-    monthly_income: float = Field(..., gt=0, description="Monthly income must be positive")
-    occupation: str = Field(..., min_length=2)
+    monthly_income: float = Field(..., ge=1, le=1_000_000, description="Monthly income must be between 1 and 10 lakhs")
+    occupation: str = Field(..., min_length=1, max_length=25)
     income_slip_url: HttpUrl
+
+    @field_validator("occupation")
+    @classmethod
+    def normalize_occupation(cls, value: str):
+        value = value.strip()
+        if not value:
+            raise ValueError("Occupation cannot be empty")
+        return value
+
+
+class PublicCibilCheckRequest(BaseModel):
+    loan_amount: float = Field(
+        ...,
+        ge=1,
+        le=5_000_000,
+        description="Loan amount must be between 1 and 50 lakhs"
+    )
+    monthly_income: float = Field(..., ge=1, le=1_000_000, description="Monthly income must be between 1 and 10 lakhs")
+    occupation: str = Field(..., min_length=1, max_length=25)
+    pending_emis: int = Field(default=0, ge=0)
+    previous_loans: int = Field(default=0, ge=0)
 
     @field_validator("occupation")
     @classmethod

@@ -24,8 +24,21 @@ const RegisterManagerModal = ({ onClose, onRegister }: Props) => {
       return;
     }
 
+    if (managerId.trim().length < 2 || managerId.trim().length > 6) {
+      alert("Manager ID must be between 2 and 6 characters");
+      return;
+    }
+    if (!/^[A-Za-z0-9]+$/.test(managerId.trim())) {
+      alert("Manager ID must be alphanumeric");
+      return;
+    }
+    if (password.length < 6 || password.length > 13) {
+      alert("Password must be between 6 and 13 characters");
+      return;
+    }
+
     onRegister({
-      manager_id: managerId,
+      manager_id: managerId.trim(),
       name,
       phone,
       role,
@@ -96,9 +109,11 @@ const RegisterManagerModal = ({ onClose, onRegister }: Props) => {
           <label className="text-sm font-medium">Manager ID</label>
           <input
             value={managerId}
-            onChange={(e) => setManagerId(e.target.value)}
+            onChange={(e) => setManagerId(e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 6))}
             placeholder="e.g. LM001 or BM001"
             className="w-full border-2 rounded hover:border-green-300 px-3 py-2 mt-1"
+            minLength={2}
+            maxLength={6}
           />
         </div>
 
@@ -111,6 +126,8 @@ const RegisterManagerModal = ({ onClose, onRegister }: Props) => {
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Create a password"
             className="w-full border-2 rounded hover:border-green-300 px-3 py-2 mt-1"
+            minLength={6}
+            maxLength={13}
           />
         </div>
 

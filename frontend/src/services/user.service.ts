@@ -41,8 +41,6 @@ const mapUser = (data: any): User => ({
     accountStatus: data.approval_status,
     kycStatus: data.kyc_status,
     createdAt: data.created_at,
-    deletionRequested: data.deletion_requested,
-    cibilScore: data.cibil_score,
     isMinor: data.is_minor,
     has_digi_pin: data.has_digi_pin,
     approvedByManagerId: data.approved_by_manager_id,
@@ -111,6 +109,29 @@ export const UserService = {
   async updateProfile(data: any) {
     const res = await apiClient.put('/users/me/profile-update', data);
     return res.data;
+  },
+
+  // ====================================
+  // ACCOUNT DETAILS
+  // ====================================
+  async getAccountDetails() {
+    const res = await apiClient.get('/users/me/account');
+    return res.data;
+  },
+
+  // ====================================
+  // MY DOCUMENTS
+  // ====================================
+  async getMyDocuments() {
+    const res = await apiClient.get('/users/me/documents');
+    return (res.data as any)?.documents || [];
+  },
+
+  async fetchDocumentBlob(documentId: string): Promise<Blob> {
+    const res = await apiClient.get(`/uploads/identity-docs/${documentId}`, {
+      responseType: "blob",
+    });
+    return res.data as Blob;
   },
 
   // ====================================

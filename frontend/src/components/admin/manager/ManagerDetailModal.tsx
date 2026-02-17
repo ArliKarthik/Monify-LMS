@@ -8,9 +8,11 @@ import Pagination from "../../common/Pagination";
 interface Props {
   manager: Manager;
   onClose: () => void;
+  onEdit?: (manager: Manager) => void;
+  onDelete?: (manager: Manager) => void;
 }
 
-const ManagerDetailsModal = ({ manager, onClose }: Props) => {
+const ManagerDetailsModal = ({ manager, onClose, onEdit, onDelete }: Props) => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [activeTab, setActiveTab] = useState<"PERSONAL" | "ACTIVITY">("PERSONAL");
   const isLoanManager = manager.role === "LOAN_MANAGER";
@@ -73,16 +75,16 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/50">
-      <div className="bg-white h-full w-[700px] p-6 relative shadow-xl overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-8 relative">
         <button
           onClick={onClose}
-          className="absolute top-3 right-3 hover:bg-green-200 text-red-500 font-bold px-2"
+          className="absolute top-4 right-4 text-2xl text-gray-500 hover:text-gray-700"
         >
-          X
+          ✕
         </button>
 
-        <h2 className="text-2xl font-bold mb-4">Manager Details</h2>
+        <h2 className="text-2xl font-bold mb-6">Manager Details</h2>
 
         {/* Tabs */}
         <div className="flex gap-4 border-b mb-6">
@@ -111,18 +113,40 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
 
         {/* PERSONAL DETAILS */}
         {activeTab === "PERSONAL" && (
-          <div className="grid gap-4">
-            <p><strong>Name:</strong> {manager.name}</p>
-            <p><strong>Manager ID:</strong> {manager.manager_id}</p>
-            <p><strong>Role:</strong> {manager.role}</p>
-            <p><strong>Status:</strong> {manager.status}</p>
-            <p><strong>Phone:</strong> {manager.phone}</p>
+          <div className="space-y-6">
+            <div className="grid gap-4 bg-gray-50 p-4 rounded">
+              <p><strong>Name:</strong> {manager.name}</p>
+              <p><strong>Manager ID:</strong> {manager.manager_id}</p>
+              <p><strong>Role:</strong> {manager.role}</p>
+              <p><strong>Status:</strong> {manager.status}</p>
+              <p><strong>Phone:</strong> {manager.phone}</p>
+            </div>
+            
+            {/* Edit and Delete buttons at bottom */}
+            <div className="flex gap-3 pt-4 border-t">
+              {onEdit && (
+                <button
+                  onClick={() => onEdit(manager)}
+                  className="flex-1 bg-blue-600 text-white font-semibold py-2 px-4 rounded hover:bg-blue-700 transition"
+                >
+                  Edit
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  onClick={() => onDelete(manager)}
+                  className="flex-1 bg-red-600 text-white font-semibold py-2 px-4 rounded hover:bg-red-700 transition"
+                >
+                  Delete
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {/* ACTIVITY DETAILS */}
         {activeTab === "ACTIVITY" && (
-          <>
+          <div className="mt-6 space-y-4">
             {isLoanManager ? (
               <>
                 {/* Loan Manager Stats */}
@@ -192,8 +216,8 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                     No account activity recorded yet.
                   </p>
                 ) : (
-                  <table className="w-full border">
-                    <thead className="bg-gray-100">
+                  <table className="w-full border mt-6 space-y-4">
+                    <thead className="bg-green-100">
                       <tr>
                         <th className="p-2 border">User</th>
                         <th className="p-2 border">Decision</th>
@@ -209,16 +233,16 @@ const ManagerDetailsModal = ({ manager, onClose }: Props) => {
                         </tr>
                       ))}
                     </tbody>
-                    <Pagination
+                  </table>
+                )}
+                <Pagination
                       currentPage={currentPage}
                       totalPages={totalPages}
                       onPageChange={handlePageChange}
                     />
-                  </table>
-                )}
               </>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>

@@ -1,9 +1,11 @@
 from datetime import datetime, time, date
+from bson import ObjectId
 from app.repositories.user_repository import UserRepository
 from app.auth.password import hash_password, verify_password
 from app.auth.security import create_access_token
 from app.enums.user import KYCStatus, UserApprovalStatus
 from app.enums.role import Role
+from app.db.mongodb import db
 
 
 class UserService:
@@ -108,6 +110,40 @@ class UserService:
         if user["kyc_status"] == KYCStatus.COMPLETED:
             raise ValueError("KYC already completed")
 
+        # Strict mandatory-field validation for KYC submission.
+        if not payload.pan or not str(payload.pan).strip():
+            raise ValueError("PAN is required")
+        if not payload.occupation or not str(payload.occupation).strip():
+            raise ValueError("Occupation is required")
+        if not payload.address or not str(payload.address.line1).strip():
+            raise ValueError("Address line is required")
+        if not str(payload.address.city).strip():
+            raise ValueError("Address city is required")
+        if not str(payload.address.state).strip():
+            raise ValueError("Address state is required")
+        if not str(payload.address.pincode).strip():
+            raise ValueError("Address pincode is required")
+        if not payload.nominee or not str(payload.nominee.name).strip() or not str(payload.nominee.relation).strip():
+            raise ValueError("Nominee details are required")
+        if (
+            not payload.guarantor
+            or not str(payload.guarantor.name).strip()
+            or not str(payload.guarantor.relation).strip()
+            or not str(payload.guarantor.contact_no).strip()
+        ):
+            raise ValueError("Guarantor details are required")
+
+        # Mandatory KYC documents before submission.
+        user_obj_id = ObjectId(str(user["_id"]))
+        doc_types = await db.user_documents.distinct("doc_type", {"user_id": user_obj_id})
+        doc_set = {str(t).upper() for t in doc_types}
+        required_doc_types = {"AADHAAR", "PAN"}
+        missing = [d for d in sorted(required_doc_types) if d not in doc_set]
+        if missing:
+            raise ValueError(
+                f"Upload mandatory identity documents before KYC submission: {', '.join(missing)}"
+            )
+
         today = date.today()
         age = today.year - payload.dob.year - (
             (today.month, today.day) < (payload.dob.month, payload.dob.day)
@@ -137,6 +173,29 @@ class UserService:
         user = await self.repo.find_by_id(user_id)
         if not user:
             raise ValueError("User not found")
+
+        # Keep profile completeness strict after KYC as well.
+        if not payload.pan or not str(payload.pan).strip():
+            raise ValueError("PAN is required")
+        if not payload.occupation or not str(payload.occupation).strip():
+            raise ValueError("Occupation is required")
+        if not payload.address or not str(payload.address.line1).strip():
+            raise ValueError("Address line is required")
+        if not str(payload.address.city).strip():
+            raise ValueError("Address city is required")
+        if not str(payload.address.state).strip():
+            raise ValueError("Address state is required")
+        if not str(payload.address.pincode).strip():
+            raise ValueError("Address pincode is required")
+        if not payload.nominee or not str(payload.nominee.name).strip() or not str(payload.nominee.relation).strip():
+            raise ValueError("Nominee details are required")
+        if (
+            not payload.guarantor
+            or not str(payload.guarantor.name).strip()
+            or not str(payload.guarantor.relation).strip()
+            or not str(payload.guarantor.contact_no).strip()
+        ):
+            raise ValueError("Guarantor details are required")
 
         # Name and Aadhaar are immutable by design
         update_data = {

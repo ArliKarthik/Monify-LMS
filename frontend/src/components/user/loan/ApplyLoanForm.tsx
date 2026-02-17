@@ -42,11 +42,24 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [applySuccess, setApplySuccess] = useState<string | null>(null);
+  const [acceptedInstructions, setAcceptedInstructions] = useState(false);
 
   const validate = () => {
+    if (!acceptedInstructions) return "Please accept the loan application declaration";
     if (!loanAmount) return "Loan amount is required";
-    if (!monthlyIncome || Number(monthlyIncome) <= 0) return "Monthly income must be greater than 0";
+    const loanAmountNum = Number(unformatNumber(loanAmount));
+    if (!Number.isFinite(loanAmountNum) || loanAmountNum < 1 || loanAmountNum > 5_000_000) {
+      return "Loan amount must be between 1 and 50,00,000";
+    }
+    if (!monthlyIncome) return "Monthly income is required";
+    const monthlyIncomeNum = Number(monthlyIncome);
+    if (!Number.isFinite(monthlyIncomeNum) || monthlyIncomeNum < 1 || monthlyIncomeNum > 1_000_000) {
+      return "Monthly income must be between 1 and 10,00,000";
+    }
     if (!occupation.trim()) return "Occupation is required";
+    if (occupation.trim().length < 1 || occupation.trim().length > 25) {
+      return "Occupation must be between 1 and 25 characters";
+    }
     if (!incomeSlipUrl.trim()) return "Income slip URL is required";
     return null;
   };
@@ -61,6 +74,31 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
 
   return (
     <div className="max-w-3xl space-y-4">
+      <div className="border rounded-lg p-4 bg-emerald-50 border-emerald-200">
+        <h4 className="font-semibold text-emerald-900">General Loan Application Instructions</h4>
+        <label className="mt-3 flex items-start gap-2 text-sm text-emerald-900">
+          <input
+            type="checkbox"
+            checked={acceptedInstructions}
+            onChange={(e) => setAcceptedInstructions(e.target.checked)}
+            disabled={disabled}
+            className="mt-1"
+          />
+          <span>I confirm that the information provided is true and correct.</span>
+        </label>
+        <ul className="mt-3 list-disc pl-5 text-sm text-emerald-900 space-y-1">
+          <li>Applicant must be 18+ years old.</li>
+          <li>PAN and Aadhaar must be valid.</li>
+          <li>Monthly income proof must be uploaded.</li>
+          <li>Loan amount must be within eligible range.</li>
+          <li>One active loan at a time.</li>
+          <li>Fake documents will lead to rejection.</li>
+          <li>Bank reserves the right to reject the application.</li>
+          <li>Delay in payment leads to fine.</li>
+          <li>The loan manager will review and decide the loan process.</li>
+        </ul>
+      </div>
+
       <div>
         <label className="block text-sm font-medium mb-1">Loan Amount</label>
         <input
@@ -97,6 +135,7 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
         <input
           type="number"
           min={1}
+          max={1000000}
           value={monthlyIncome}
           onChange={(e) => setMonthlyIncome(e.target.value)}
           className="w-full border rounded px-3 py-2"
@@ -110,9 +149,11 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
         <input
           type="text"
           value={occupation}
-          onChange={(e) => setOccupation(e.target.value)}
+          onChange={(e) => setOccupation(e.target.value.slice(0, 25))}
           className="w-full border rounded px-3 py-2"
           placeholder="Enter occupation (example: EMPLOYEE)"
+          minLength={1}
+          maxLength={25}
           disabled={disabled}
         />
       </div>
@@ -247,6 +288,10 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
               onClick={async () => {
                 setApplyError(null);
                 setApplySuccess(null);
+                if (!acceptedInstructions) {
+                  setApplyError("Please accept the loan application declaration");
+                  return;
+                }
                 if (!reason.trim() || reason.trim().length < 10) {
                   setApplyError("Reason must be at least 10 characters");
                   return;

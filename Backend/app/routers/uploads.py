@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
 from app.db.mongodb import db
+from app.enums.user import KYCStatus
 
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
@@ -97,9 +98,28 @@ async def upload_identity_document(
     if auth.role != Role.USER:
         raise HTTPException(status_code=403, detail="Access denied")
 
+    user = await db.users.find_one({"_id": ObjectId(str(auth.user_id))}, {"kyc_status": 1})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.get("kyc_status") == KYCStatus.COMPLETED:
+        raise HTTPException(
+            status_code=400,
+            detail="Identity documents are locked after KYC submission and cannot be edited",
+        )
+
     doc_type_norm = (doc_type or "").strip().upper()
     if doc_type_norm not in ALLOWED_IDENTITY_DOCS:
         raise HTTPException(status_code=400, detail="Invalid document type")
+
+    existing_doc = await db.user_documents.find_one(
+        {"user_id": ObjectId(str(auth.user_id)), "doc_type": doc_type_norm},
+        {"_id": 1}
+    )
+    if existing_doc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{doc_type_norm} document already uploaded. Editing/re-upload is not allowed.",
+        )
 
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing file")
