@@ -1,11 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import CibilEstimatorModal from './CibilEstimatorModal';
 
 const EnhancedHero = () => {
   const navigate = useNavigate();
   const [scrollY, setScrollY] = useState(0);
   const [showScrollIndicator, setShowScrollIndicator] = useState(true);
+  const [cibilOpen, setCibilOpen] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -80,6 +82,23 @@ const EnhancedHero = () => {
               <p className="text-xl text-white/90 max-w-xl">
                 Apply for loans easily and track approvals in one place. No paperwork, no delays.
               </p>
+            </div>
+
+            {/* Promoted CIBIL estimator */}
+            <div className="rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 p-5 max-w-xl hover:bg-white/20 transition-all duration-300">
+              <div className="text-white text-2xl font-bold leading-snug">
+                Only 23% of Indians have a credit score above 700.
+              </div>
+              <div className="text-white/90 mt-2">
+                Check your estimated score in 60 seconds free.
+              </div>
+              <button
+                type="button"
+                onClick={() => setCibilOpen(true)}
+                className="mt-4 inline-flex items-center justify-center px-6 py-3 bg-white text-green-700 rounded-lg font-semibold hover:bg-green-50 transition-all duration-300 shadow-lg hover:shadow-xl"
+              >
+                Check My Score
+              </button>
             </div>
 
             {/* CTA Buttons */}
@@ -218,6 +237,8 @@ const EnhancedHero = () => {
           }
         }
       `}</style>
+
+      <CibilEstimatorModal open={cibilOpen} onClose={() => setCibilOpen(false)} />
     </section>
   );
 };
