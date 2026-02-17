@@ -4,6 +4,9 @@ from app.repositories.repayment_repository import RepaymentRepository
 from app.repositories.loan_application_repository import LoanApplicationRepository
 from app.repositories.loan_repository import LoanRepository
 from app.repositories.user_repository import UserRepository
+from app.repositories.payment_repository import PaymentRepository
+from app.services.stripe_service import StripeService
+from app.core.config import settings
 from app.db.mongodb import db
 from bson import ObjectId
 from app.utils.mongo_serializer import serialize_mongo
@@ -28,6 +31,16 @@ class RepaymentService:
         self.loan_app_repo = LoanApplicationRepository()
         self.loan_repo = LoanRepository()
         self.user_repo = UserRepository()
+        self.payment_repo = PaymentRepository()
+
+    def _get_stripe_service(self) -> StripeService:
+        return StripeService()
+
+    async def _get_account_balance(self, user_id: str) -> float:
+        account = await self.account_repo.get_by_user_id(user_id)
+        if not account:
+            return 0.0
+        return float(account.get("balance") or 0.0)
 
     async def _verify_digipin(self, user_id: str, digi_pin: str):
         if not digi_pin or not (4 <= len(digi_pin) <= 6) or not digi_pin.isdigit():
@@ -313,3 +326,285 @@ class RepaymentService:
             "amount_paid": interest_due,
             "remaining_balance": remaining_balance
         }
+
+    # =====================================================
+    # STRIPE PAYMENT INTENTS
+    # =====================================================
+    async def create_stripe_payment_intent_for_emi(self, user_id: str, emi_id: str):
+        emi = await self.repayment_repo.get_by_id(emi_id)
+        if not emi:
+            raise ValueError("EMI not found")
+        if str(emi.get("user_id")) != str(user_id):
+            raise ValueError("Access denied for this EMI")
+        if emi.get("status") == "PAID":
+            raise ValueError("EMI already paid")
+
+        amount = float(emi.get("emi_amount") or 0.0)
+        if amount <= 0:
+            raise ValueError("Invalid EMI amount")
+
+        payment_id = await self.payment_repo.create({
+            "provider": "STRIPE",
+            "status": "CREATED",
+            "purpose": "EMI",
+            "user_id": ObjectId(user_id),
+            "loan_id": emi.get("loan_id"),
+            "emi_id": emi.get("_id"),
+            "amount_expected": amount,
+            "currency": settings.STRIPE_CURRENCY
+        })
+
+        stripe_service = self._get_stripe_service()
+        metadata = {
+            "payment_id": str(payment_id),
+            "emi_id": str(emi.get("_id")),
+            "user_id": str(user_id),
+            "purpose": "EMI"
+        }
+        intent = stripe_service.create_payment_intent(
+            amount=amount,
+            currency=settings.STRIPE_CURRENCY,
+            metadata=metadata,
+            idempotency_key=str(payment_id)
+        )
+
+        await self.payment_repo.attach_intent(str(payment_id), intent.id, intent.status)
+
+        return {
+            "payment_id": str(payment_id),
+            "payment_intent_id": intent.id,
+            "client_secret": intent.client_secret,
+            "amount": amount,
+            "currency": settings.STRIPE_CURRENCY
+        }
+
+    async def create_stripe_payment_intent_for_full(self, user_id: str, loan_application_id: str):
+        loan_app, loan = await self._get_user_loan_context(user_id, loan_application_id)
+        active_loan_id = str(loan["_id"])
+
+        pending = await self.repayment_repo.list_pending_by_user_and_loan(user_id, active_loan_id)
+        if not pending:
+            raise ValueError("Loan is already fully paid")
+
+        total_due = round(sum(float(emi.get("emi_amount") or 0) for emi in pending), 2)
+        if total_due <= 0:
+            raise ValueError("Invalid repayment amount")
+
+        emi_ids = [emi["_id"] for emi in pending]
+
+        payment_id = await self.payment_repo.create({
+            "provider": "STRIPE",
+            "status": "CREATED",
+            "purpose": "FULL",
+            "user_id": ObjectId(user_id),
+            "loan_id": ObjectId(active_loan_id),
+            "loan_application_id": ObjectId(loan_application_id),
+            "emi_ids": emi_ids,
+            "amount_expected": total_due,
+            "currency": settings.STRIPE_CURRENCY
+        })
+
+        stripe_service = self._get_stripe_service()
+        metadata = {
+            "payment_id": str(payment_id),
+            "loan_application_id": str(loan_application_id),
+            "user_id": str(user_id),
+            "purpose": "FULL"
+        }
+        intent = stripe_service.create_payment_intent(
+            amount=total_due,
+            currency=settings.STRIPE_CURRENCY,
+            metadata=metadata,
+            idempotency_key=str(payment_id)
+        )
+
+        await self.payment_repo.attach_intent(str(payment_id), intent.id, intent.status)
+
+        return {
+            "payment_id": str(payment_id),
+            "payment_intent_id": intent.id,
+            "client_secret": intent.client_secret,
+            "amount": total_due,
+            "currency": settings.STRIPE_CURRENCY
+        }
+
+    async def create_stripe_payment_intent_for_interest(self, user_id: str, loan_application_id: str):
+        loan_app, loan = await self._get_user_loan_context(user_id, loan_application_id)
+        active_loan_id = str(loan["_id"])
+
+        pending = await self.repayment_repo.list_pending_by_user_and_loan(user_id, active_loan_id)
+        if not pending:
+            raise ValueError("No pending EMI found")
+
+        principal = _to_float(loan.get("loan_amount") or loan_app.get("loan_amount"))
+        annual_rate = _to_float(loan.get("interest_rate") or loan_app.get("interest_rate"))
+        tenure = max(1, int(loan.get("tenure_months", 1)))
+        outstanding_principal = principal * (len(pending) / tenure)
+        interest_due = round((outstanding_principal * annual_rate) / (12 * 100), 2)
+
+        if interest_due <= 0:
+            raise ValueError("No interest due")
+
+        next_emi_number = int(pending[0].get("emi_number", 0))
+
+        payment_id = await self.payment_repo.create({
+            "provider": "STRIPE",
+            "status": "CREATED",
+            "purpose": "INTEREST",
+            "user_id": ObjectId(user_id),
+            "loan_id": ObjectId(active_loan_id),
+            "loan_application_id": ObjectId(loan_application_id),
+            "amount_expected": interest_due,
+            "currency": settings.STRIPE_CURRENCY,
+            "emi_number": next_emi_number
+        })
+
+        stripe_service = self._get_stripe_service()
+        metadata = {
+            "payment_id": str(payment_id),
+            "loan_application_id": str(loan_application_id),
+            "user_id": str(user_id),
+            "purpose": "INTEREST"
+        }
+        intent = stripe_service.create_payment_intent(
+            amount=interest_due,
+            currency=settings.STRIPE_CURRENCY,
+            metadata=metadata,
+            idempotency_key=str(payment_id)
+        )
+
+        await self.payment_repo.attach_intent(str(payment_id), intent.id, intent.status)
+
+        return {
+            "payment_id": str(payment_id),
+            "payment_intent_id": intent.id,
+            "client_secret": intent.client_secret,
+            "amount": interest_due,
+            "currency": settings.STRIPE_CURRENCY
+        }
+
+    # =====================================================
+    # STRIPE WEBHOOK HANDLER
+    # =====================================================
+    async def _apply_successful_intent(self, *, intent: dict):
+        intent_id = intent.get("id")
+        if not intent_id:
+            raise ValueError("Missing payment intent id")
+
+        payment = await self.payment_repo.get_by_intent_id(intent_id)
+        if not payment:
+            return {"ignored": True}
+
+        if payment.get("status") == "SUCCEEDED":
+            return {"status": "already_processed"}
+
+        amount_received = (intent.get("amount_received") or intent.get("amount") or 0) / 100
+        currency = intent.get("currency")
+        expected_currency = payment.get("currency")
+        if expected_currency and currency and currency.lower() != str(expected_currency).lower():
+            raise ValueError("Currency mismatch")
+
+        expected_amount = float(payment.get("amount_expected") or 0)
+        if expected_amount and abs(expected_amount - float(amount_received)) > 0.01:
+            raise ValueError("Amount mismatch")
+
+        purpose = payment.get("purpose")
+        user_id = str(payment.get("user_id"))
+        loan_id = payment.get("loan_id")
+
+        if purpose == "EMI":
+            emi_id = str(payment.get("emi_id"))
+            emi = await self.repayment_repo.get_by_id(emi_id)
+            if emi and emi.get("status") != "PAID":
+                await self.repayment_repo.mark_paid(emi_id)
+                balance = await self._get_account_balance(user_id)
+                await self.tx_repo.create(
+                    user_id=user_id,
+                    tx_type="DEBIT",
+                    amount=amount_received,
+                    reference="EMI_PAYMENT",
+                    loan_id=str(emi.get("loan_id")),
+                    emi_number=emi.get("emi_number"),
+                    balance_after=balance
+                )
+                loan = await self.loan_repo.collection.find_one({"_id": emi.get("loan_id")})
+                if loan:
+                    await self._mark_closed_if_no_pending(
+                        loan_id=str(emi.get("loan_id")),
+                        loan_application_id=str(loan.get("loan_application_id"))
+                    )
+
+        elif purpose == "FULL":
+            emi_ids = payment.get("emi_ids") or []
+            if emi_ids:
+                await self.repayment_repo.mark_many_paid(emi_ids)
+            balance = await self._get_account_balance(user_id)
+            await self.tx_repo.create(
+                user_id=user_id,
+                tx_type="DEBIT",
+                amount=amount_received,
+                reference="FULL_LOAN_REPAYMENT",
+                loan_id=str(loan_id),
+                balance_after=balance
+            )
+            if loan_id:
+                loan = await self.loan_repo.collection.find_one({"_id": loan_id})
+                if loan:
+                    await self._mark_closed_if_no_pending(
+                        loan_id=str(loan_id),
+                        loan_application_id=str(loan.get("loan_application_id"))
+                    )
+
+        elif purpose == "INTEREST":
+            balance = await self._get_account_balance(user_id)
+            await self.tx_repo.create(
+                user_id=user_id,
+                tx_type="DEBIT",
+                amount=amount_received,
+                reference="INTEREST_ONLY_PAYMENT",
+                loan_id=str(loan_id) if loan_id else None,
+                emi_number=payment.get("emi_number"),
+                balance_after=balance
+            )
+
+        await self.payment_repo.mark_succeeded(
+            payment["_id"],
+            intent_status=intent.get("status"),
+            amount_received=amount_received
+        )
+        return {"status": "succeeded"}
+
+    async def handle_stripe_webhook(self, event: dict):
+        event_type = event.get("type")
+        if event_type not in {"payment_intent.succeeded", "payment_intent.payment_failed"}:
+            return {"ignored": True}
+
+        intent = event.get("data", {}).get("object", {})
+        intent_id = intent.get("id")
+        if not intent_id:
+            raise ValueError("Missing payment intent id")
+
+        payment = await self.payment_repo.get_by_intent_id(intent_id)
+        if not payment:
+            return {"ignored": True}
+
+        if event_type == "payment_intent.payment_failed":
+            failure_message = None
+            last_error = intent.get("last_payment_error") or {}
+            if last_error:
+                failure_message = last_error.get("message")
+            await self.payment_repo.mark_failed(
+                payment["_id"],
+                intent_status=intent.get("status"),
+                failure_message=failure_message
+            )
+            return {"status": "failed"}
+
+        return await self._apply_successful_intent(intent=intent)
+
+    async def verify_stripe_payment_intent(self, intent_id: str):
+        stripe_service = self._get_stripe_service()
+        intent = stripe_service.retrieve_payment_intent(intent_id)
+        if intent.get("status") != "succeeded":
+            return {"status": intent.get("status")}
+        return await self._apply_successful_intent(intent=intent)

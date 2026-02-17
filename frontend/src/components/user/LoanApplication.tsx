@@ -9,6 +9,7 @@ import PinPromptModal from "../../components/user/PinPromptModal";
 import { LoanDetailsService } from "../../services/loanDetails.service";
 import type { LoanDetailsResponse } from "../../services/loanDetails.service";
 import Tooltip from "../common/Tooltip";
+import StripePaymentModal from "./StripePaymentModal";
 
 type LoanRow = {
   loan_id: string;
@@ -141,6 +142,12 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
     }>;
   }>(null);
   const [processing, setProcessing] = useState(false);
+  const [stripeInitializing, setStripeInitializing] = useState(false);
+  const [stripeModalOpen, setStripeModalOpen] = useState(false);
+  const [stripeClientSecret, setStripeClientSecret] = useState<string | null>(null);
+  const [stripeTitle, setStripeTitle] = useState("Stripe Payment");
+  const [paymentMethodOpen, setPaymentMethodOpen] = useState(false);
+  const [pendingPaymentMethodAction, setPendingPaymentMethodAction] = useState<null | "EMI" | "INTEREST" | "FULL">(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
@@ -229,6 +236,52 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
     } finally {
       setProcessing(false);
     }
+  };
+
+  const handleStripePayment = async (action: "EMI" | "INTEREST" | "FULL") => {
+    if (!repayment) return;
+
+    setStripeInitializing(true);
+    try {
+      if (action === "EMI") {
+        const nextEmi = repayment.emis.find((e) => e.status === "PENDING");
+        if (!nextEmi) {
+          toast.push({ type: "error", message: "No pending EMI found" });
+          return;
+        }
+        const res = await RepaymentService.createStripeIntentForEmi(nextEmi.id);
+        setStripeClientSecret(res.client_secret);
+        setStripeTitle("Pay EMI with Card");
+        setStripeModalOpen(true);
+        return;
+      }
+
+      if (action === "FULL") {
+        const res = await RepaymentService.createStripeIntentForFull(repayment.loanApplicationId);
+        setStripeClientSecret(res.client_secret);
+        setStripeTitle("Pay Full Amount with Card");
+        setStripeModalOpen(true);
+        return;
+      }
+
+      const res = await RepaymentService.createStripeIntentForInterest(repayment.loanApplicationId);
+      setStripeClientSecret(res.client_secret);
+      setStripeTitle("Pay Interest with Card");
+      setStripeModalOpen(true);
+    } catch (e: unknown) {
+      const maybe = e as { response?: { data?: { detail?: string } } };
+      toast.push({
+        type: "error",
+        message: maybe?.response?.data?.detail || "Failed to initialize Stripe payment",
+      });
+    } finally {
+      setStripeInitializing(false);
+    }
+  };
+
+  const openPaymentMethod = (action: "EMI" | "INTEREST" | "FULL") => {
+    setPendingPaymentMethodAction(action);
+    setPaymentMethodOpen(true);
   };
 
   const canApplyLoan = user.kycStatus === "COMPLETED" && user.accountStatus === "APPROVED";
@@ -495,10 +548,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                 <button
                   onClick={async () => {
                     if (!repayment.loanApplicationId) return;
-                    setPendingRepaymentAction("EMI");
-                    setPinModalTitle("Pay EMI");
-                    setPinModalConfirmLabel("Pay EMI");
-                    setPinModalOpen(true);
+                    openPaymentMethod("EMI");
                   }}
                   className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
                   disabled={processing || repayment.pendingEmis <= 0}
@@ -509,10 +559,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                 <button
                   onClick={async () => {
                     if (!repayment.loanApplicationId) return;
-                    setPendingRepaymentAction("INTEREST");
-                    setPinModalTitle("Pay Interest Only");
-                    setPinModalConfirmLabel("Pay Interest");
-                    setPinModalOpen(true);
+                    openPaymentMethod("INTEREST");
                   }}
                   className="px-4 py-2 border rounded disabled:opacity-50"
                   disabled={processing || repayment.pendingEmis <= 0}
@@ -523,10 +570,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                 <button
                   onClick={async () => {
                     if (!repayment.loanApplicationId) return;
-                    setPendingRepaymentAction("FULL");
-                    setPinModalTitle("Pay Full Amount");
-                    setPinModalConfirmLabel("Pay Full");
-                    setPinModalOpen(true);
+                    openPaymentMethod("FULL");
                   }}
                   className="px-4 py-2 border border-red-300 text-red-700 rounded disabled:opacity-50"
                   disabled={processing || repayment.pendingEmis <= 0}
@@ -699,6 +743,94 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
             setPendingRepaymentAction(null);
           }}
           loading={processing}
+        />
+      )}
+
+      {paymentMethodOpen && pendingPaymentMethodAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-xl bg-white shadow-lg border border-gray-200">
+            <div className="flex items-center justify-between px-5 py-4 border-b">
+              <div className="text-lg font-semibold text-gray-900">Choose Payment Method</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPaymentMethodOpen(false);
+                  setPendingPaymentMethodAction(null);
+                }}
+                className="px-3 py-1.5 border rounded hover:bg-gray-50"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <button
+                onClick={() => {
+                  setPaymentMethodOpen(false);
+                  if (!pendingPaymentMethodAction) return;
+                  setPendingRepaymentAction(pendingPaymentMethodAction);
+                  if (pendingPaymentMethodAction === "EMI") {
+                    setPinModalTitle("Pay EMI");
+                    setPinModalConfirmLabel("Pay EMI");
+                  } else if (pendingPaymentMethodAction === "INTEREST") {
+                    setPinModalTitle("Pay Interest Only");
+                    setPinModalConfirmLabel("Pay Interest");
+                  } else {
+                    setPinModalTitle("Pay Full Amount");
+                    setPinModalConfirmLabel("Pay Full");
+                  }
+                  setPinModalOpen(true);
+                }}
+                className="w-full px-4 py-2 border rounded hover:bg-gray-50"
+              >
+                Pay with Wallet (DigiPIN)
+              </button>
+              <button
+                onClick={() => {
+                  setPaymentMethodOpen(false);
+                  if (pendingPaymentMethodAction) {
+                    handleStripePayment(pendingPaymentMethodAction);
+                  }
+                }}
+                className="w-full px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
+                disabled={stripeInitializing}
+              >
+                Pay with Card (Stripe)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {stripeModalOpen && (
+        <StripePaymentModal
+          isOpen={stripeModalOpen}
+          clientSecret={stripeClientSecret}
+          title={stripeTitle}
+          onClose={() => {
+            setStripeModalOpen(false);
+            setStripeClientSecret(null);
+          }}
+          onSuccess={async (paymentIntentId) => {
+            toast.push({
+              type: "success",
+              message: "Payment confirmed. Updating repayment status...",
+            });
+            try {
+              await RepaymentService.verifyStripePaymentIntent(paymentIntentId);
+            } catch (e: unknown) {
+              const maybe = e as { response?: { data?: { detail?: string } } };
+              toast.push({
+                type: "error",
+                message: maybe?.response?.data?.detail || "Failed to verify payment with server",
+              });
+            } finally {
+              setStripeModalOpen(false);
+              setStripeClientSecret(null);
+              if (repayment?.loanApplicationId) {
+                await refreshRepayments(repayment.loanApplicationId);
+              }
+            }
+          }}
         />
       )}
     </div>
