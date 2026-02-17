@@ -538,7 +538,6 @@ const CibilEstimatorModal = ({ open, onClose }: Props) => {
                 className="p-2 rounded hover:bg-gray-50"
                 onClick={() => {
                   setShowRegisterNudge(false);
-                  onClose();
                 }}
                 aria-label="Skip"
               >
@@ -562,7 +561,6 @@ const CibilEstimatorModal = ({ open, onClose }: Props) => {
                   className="px-4 py-2 border rounded-lg hover:bg-gray-50"
                   onClick={() => {
                     setShowRegisterNudge(false);
-                    onClose();
                   }}
                 >
                   Skip
