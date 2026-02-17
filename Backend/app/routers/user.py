@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Query
+from typing import Optional
+from bson import ObjectId
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
 from app.services.user_service import UserService
 from app.schemas.user_kyc import UserKYCRequest, UserProfileUpdate
 from app.schemas.user_pin import DigiPinRequest
+from app.db.mongodb import db
 
 router = APIRouter()
 service = UserService()
@@ -103,3 +106,73 @@ async def update_my_profile(
         )
 
     return {"message": "Profile updated successfully"}
+
+
+# =========================
+# GET ACCOUNT DETAILS
+# =========================
+@router.get("/me/account")
+async def get_my_account_details(
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        account = await db.accounts.find_one({"user_id": ObjectId(auth.user_id)})
+        if not account:
+            return {}
+        
+        return {
+            "account_number": account.get("account_number"),
+            "ifsc_code": account.get("ifsc_code"),
+            "generated_at": account.get("created_at").isoformat() if account.get("created_at") else None,
+            "generated_by": account.get("updated_at").isoformat() if account.get("updated_at") else None,
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error fetching account details: {str(e)}"
+        )
+
+
+# =========================
+# GET MY DOCUMENTS
+# =========================
+@router.get("/me/documents")
+async def get_my_documents(
+    request: Request,
+    doc_type: Optional[str] = Query(None),
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    query = {"user_id": ObjectId(auth.user_id)}
+    if doc_type:
+        query["doc_type"] = (doc_type or "").strip().upper()
+
+    try:
+        cursor = db.user_documents.find(query).sort("uploaded_at", -1)
+        items = []
+        async for d in cursor:
+            items.append({
+                "document_id": str(d["_id"]),
+                "doc_type": d.get("doc_type"),
+                "original_name": d.get("original_name"),
+                "content_type": d.get("content_type"),
+                "uploaded_at": d.get("uploaded_at").isoformat() if d.get("uploaded_at") else None,
+            })
+
+        base = str(request.base_url).rstrip("/")
+        return {
+            "documents": [
+                {**it, "url": f"{base}/uploads/identity-docs/{it['document_id']}"}
+                for it in items
+            ]
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error fetching documents: {str(e)}"
+        )
