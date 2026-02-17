@@ -70,7 +70,7 @@ const UserTable = ({
 
   return (
     <div className="w-full overflow-x-auto bg-white rounded-xl shadow-sm border">
-      <table className="w-full text-base border-collapse">
+      <table className="min-w-[900px] w-full border rounded">
         <thead className="bg-green-100">
           <tr className="text-sm uppercase tracking-wide text-gray-700">
 

@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from bson import ObjectId
 
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
@@ -6,6 +7,8 @@ from app.services.admin_service import AdminService
 from app.schemas.admin_manager import CreateManagerRequest
 from app.schemas.admin_loan_escalation import AdminLoanDecisionRequest
 from app.utils.mongo_serializer import serialize_mongo
+from app.db.mongodb import db
+from typing import Optional
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
 service = AdminService()
@@ -173,6 +176,90 @@ async def get_user_transactions(
             limit=limit)
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+
+# ========================
+# USER ACCOUNT DETAILS
+# ========================
+@router.get("/users/{user_id}/account")
+async def get_user_account(
+    user_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    if not ObjectId.is_valid(user_id):
+        raise HTTPException(status_code=404, detail="User not found")
+
+    try:
+        account = await db.accounts.find_one({"user_id": ObjectId(user_id)})
+        if not account:
+            return {}
+        
+        return {
+            "account_number": account.get("account_number"),
+            "ifsc_code": account.get("ifsc_code"),
+            "generated_at": account.get("created_at").isoformat() if account.get("created_at") else None,
+            "generated_by": account.get("updated_at").isoformat() if account.get("updated_at") else None,
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error fetching account details: {str(e)}"
+        )
+
+
+# ========================
+# USER DOCUMENTS
+# ========================
+@router.get("/users/{user_id}/documents")
+async def list_user_documents(
+    user_id: str,
+    request: Request,
+    doc_type: Optional[str] = Query(None),
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    if not ObjectId.is_valid(user_id):
+        raise HTTPException(status_code=404, detail="User not found")
+
+    query = {"user_id": ObjectId(user_id)}
+    if doc_type:
+        query["doc_type"] = (doc_type or "").strip().upper()
+
+    try:
+        cursor = db.user_documents.find(query).sort("uploaded_at", -1)
+        items = []
+        async for d in cursor:
+            items.append({
+                "document_id": str(d["_id"]),
+                "doc_type": d.get("doc_type"),
+                "original_name": d.get("original_name"),
+                "content_type": d.get("content_type"),
+                "uploaded_at": d.get("uploaded_at").isoformat() if d.get("uploaded_at") else None,
+            })
+
+        base = str(request.base_url).rstrip("/")
+        return {
+            "documents": [
+                {**it, "url": f"{base}/uploads/identity-docs/{it['document_id']}"}
+                for it in items
+            ]
+        }
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error fetching documents: {str(e)}"
+        )
 
 # ========================
 # LOAN OVERSIGHT (ESCALATED ONLY)

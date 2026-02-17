@@ -33,7 +33,6 @@ const ManagerPage = () => {
   const total = managers.length;
   const active = managers.filter(m => m.status === "ACTIVE").length;
   const disabled = managers.filter(m => m.status === "DISABLED").length;
-  const pending = managers.filter(m => m.status === "PENDING").length;
 
   // ====================================
   // Register manager
@@ -139,7 +138,6 @@ const ManagerPage = () => {
         total={total}
         active={active}
         disabled={disabled}
-        pending={pending}
       />
 
       <button
@@ -152,8 +150,6 @@ const ManagerPage = () => {
       <ManagerTable
         managers={managers}
         onView={setSelectedManager}
-        onEdit={setEditManager}
-        onDelete={setDeleteManager}
         onToggleStatus={(id) => {
           const manager = managers.find(m => m.manager_id === id);
           if (manager) handleToggleStatus(manager);
@@ -173,6 +169,8 @@ const ManagerPage = () => {
         <ManagerDetailsModal
           manager={selectedManager}
           onClose={() => setSelectedManager(null)}
+          onEdit={setEditManager}
+          onDelete={setDeleteManager}
         />
       )}
 

@@ -3,20 +3,16 @@ import type { Manager } from "../../../types/manager";
 interface Props {
   managers: Manager[];
   onView: (manager: Manager) => void;
-  onEdit: (manager: Manager) => void;
-  onDelete: (manager: Manager) => void;
   onToggleStatus: (managerId: string) => void;
 }
 
 const ManagerTable = ({
   managers,
   onView,
-  onEdit,
-  onDelete,
   onToggleStatus,
 }: Props) => {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto bg-white rounded-xl shadow-sm border">
       <table className="min-w-[900px] w-full border rounded">
         <thead className="bg-green-100">
           <tr>
@@ -66,13 +62,6 @@ const ManagerTable = ({
                   </button>
 
                   <button
-                    onClick={() => onEdit(m)}
-                    className="text-blue-600 font-semibold"
-                  >
-                    Edit
-                  </button>
-
-                  <button
                     onClick={() => onToggleStatus(m.manager_id)}
                     className={`font-semibold ${
                       m.status === "ACTIVE"
@@ -81,13 +70,6 @@ const ManagerTable = ({
                     }`}
                   >
                     {m.status === "ACTIVE" ? "Disable" : "Enable"}
-                  </button>
-
-                  <button
-                    onClick={() => onDelete(m)}
-                    className="text-red-600 font-semibold"
-                  >
-                    Delete
                   </button>
                   </div>
                 </td>
