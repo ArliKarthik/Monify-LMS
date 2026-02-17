@@ -72,11 +72,11 @@ const EnhancedHero = () => {
 
             {/* Main heading with gradient text */}
             <div>
-              <h1 className="text-5xl md:text-7xl font-bold mb-6 leading-tight">
-                <span className="text-white">Fast, Secure &</span>
+              <h1 className="text-5xl md:text-5xl font-bold mb-6 leading-tight">
+                <span className="text-white">Finance Made Simple.Growth Made Possible.</span>
                 <br />
                 <span className="bg-gradient-to-r from-white via-green-100 to-emerald-100 bg-clip-text text-transparent">
-                  Smart Loans
+            
                 </span>
               </h1>
               <p className="text-xl text-white/90 max-w-xl">
