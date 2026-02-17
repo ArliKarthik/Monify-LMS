@@ -46,13 +46,24 @@ const Register = ({
     setError("");
 
     // ---------- Validation ----------
+    const trimmedName = name.trim();
+    if (trimmedName.length < 5 || trimmedName.length > 20) {
+      setError("Name must be between 5 and 20 characters");
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return;
     }
 
-    if (phone.length !== 10) {
-      setError("Phone number must be 10 digits");
+    if (!/^\d{10}$/.test(phone)) {
+      setError("Phone number must be exactly 10 digits");
+      return;
+    }
+
+    if (password.length < 6 || password.length > 13) {
+      setError("Password must be between 6 and 13 characters");
       return;
     }
 
@@ -66,7 +77,7 @@ const Register = ({
     try {
       const aadhaarRaw = aadhaarDigits(aadhaar);
       await AuthService.registerUser({
-        name,
+        name: trimmedName,
         phone,
         aadhaar: aadhaarRaw,
         password,
@@ -141,6 +152,8 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter your full name"
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                minLength={5}
+                maxLength={20}
                 required
               />
             </div>
@@ -153,10 +166,11 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
               <input
                 type="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                 placeholder="Enter your phone number"
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-white text-sm"
                 maxLength={10}
+                pattern="\d{10}"
                 inputMode="numeric"
                 required
               />
@@ -195,6 +209,8 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a password"
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  minLength={6}
+                  maxLength={13}
                   required
                 />
                 <button
@@ -219,6 +235,8 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm your password"
                   className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  minLength={6}
+                  maxLength={13}
                   required
                 />
                 <button

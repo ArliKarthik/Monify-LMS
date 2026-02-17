@@ -47,8 +47,19 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
   const validate = () => {
     if (!acceptedInstructions) return "Please accept the loan application declaration";
     if (!loanAmount) return "Loan amount is required";
-    if (!monthlyIncome || Number(monthlyIncome) <= 0) return "Monthly income must be greater than 0";
+    const loanAmountNum = Number(unformatNumber(loanAmount));
+    if (!Number.isFinite(loanAmountNum) || loanAmountNum < 1 || loanAmountNum > 5_000_000) {
+      return "Loan amount must be between 1 and 50,00,000";
+    }
+    if (!monthlyIncome) return "Monthly income is required";
+    const monthlyIncomeNum = Number(monthlyIncome);
+    if (!Number.isFinite(monthlyIncomeNum) || monthlyIncomeNum < 1 || monthlyIncomeNum > 1_000_000) {
+      return "Monthly income must be between 1 and 10,00,000";
+    }
     if (!occupation.trim()) return "Occupation is required";
+    if (occupation.trim().length < 1 || occupation.trim().length > 25) {
+      return "Occupation must be between 1 and 25 characters";
+    }
     if (!incomeSlipUrl.trim()) return "Income slip URL is required";
     return null;
   };
@@ -124,6 +135,7 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
         <input
           type="number"
           min={1}
+          max={1000000}
           value={monthlyIncome}
           onChange={(e) => setMonthlyIncome(e.target.value)}
           className="w-full border rounded px-3 py-2"
@@ -137,9 +149,11 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
         <input
           type="text"
           value={occupation}
-          onChange={(e) => setOccupation(e.target.value)}
+          onChange={(e) => setOccupation(e.target.value.slice(0, 25))}
           className="w-full border rounded px-3 py-2"
           placeholder="Enter occupation (example: EMPLOYEE)"
+          minLength={1}
+          maxLength={25}
           disabled={disabled}
         />
       </div>

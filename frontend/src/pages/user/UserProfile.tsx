@@ -226,12 +226,24 @@ const UserProfile = () => {
       toast.push({ type: "error", message: "DOB is required" });
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.dob)) {
+      toast.push({ type: "error", message: "DOB must be in YYYY-MM-DD format with a 4-digit year" });
+      return;
+    }
     if (!form.gender) {
       toast.push({ type: "error", message: "Gender is required" });
       return;
     }
     if (!form.occupation.trim()) {
       toast.push({ type: "error", message: "Occupation is required" });
+      return;
+    }
+    if (form.occupation.trim().length < 2 || form.occupation.trim().length > 15) {
+      toast.push({ type: "error", message: "Occupation must be between 2 and 15 characters" });
+      return;
+    }
+    if (!/^[A-Za-z0-9]{10}$/.test(form.pan.trim())) {
+      toast.push({ type: "error", message: "PAN must be exactly 10 alphanumeric characters" });
       return;
     }
     if (!form.address.line1.trim()) {
@@ -253,8 +265,16 @@ const UserProfile = () => {
       toast.push({ type: "error", message: "Address pincode is required" });
       return;
     }
+    if (!/^\d{6}$/.test(form.address.pincode.trim())) {
+      toast.push({ type: "error", message: "Address pincode must be exactly 6 digits" });
+      return;
+    }
     if (!form.nominee.name.trim() || !form.nominee.relation.trim()) {
       toast.push({ type: "error", message: "Nominee details are required" });
+      return;
+    }
+    if (form.nominee.name.trim().length < 4 || form.nominee.name.trim().length > 20) {
+      toast.push({ type: "error", message: "Nominee name must be between 4 and 20 characters" });
       return;
     }
     if (
@@ -263,6 +283,14 @@ const UserProfile = () => {
       !form.guarantor.contact_no.trim()
     ) {
       toast.push({ type: "error", message: "Guarantor details are required" });
+      return;
+    }
+    if (form.guarantor.name.trim().length < 4 || form.guarantor.name.trim().length > 20) {
+      toast.push({ type: "error", message: "Guarantor name must be between 4 and 20 characters" });
+      return;
+    }
+    if (!/^\d{10}$/.test(form.guarantor.contact_no.trim())) {
+      toast.push({ type: "error", message: "Guarantor contact number must be exactly 10 digits" });
       return;
     }
 
@@ -412,8 +440,15 @@ const UserProfile = () => {
               <label className="block text-sm font-medium text-gray-700 mb-1">PAN</label>
               <input
                 value={form.pan}
-                onChange={(e) => setForm((prev) => ({ ...prev, pan: e.target.value }))}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    pan: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10),
+                  }))
+                }
                 className="w-full border rounded-lg px-3 py-2"
+                minLength={10}
+                maxLength={10}
               />
             </div>
             <div>
@@ -423,6 +458,7 @@ const UserProfile = () => {
                 value={form.dob}
                 onChange={(e) => setForm((prev) => ({ ...prev, dob: e.target.value }))}
                 className="w-full border rounded-lg px-3 py-2"
+                max="9999-12-31"
               />
             </div>
             <div>
@@ -446,6 +482,8 @@ const UserProfile = () => {
                 value={form.occupation}
                 onChange={(e) => setForm((prev) => ({ ...prev, occupation: e.target.value }))}
                 className="w-full border rounded-lg px-3 py-2"
+                minLength={2}
+                maxLength={15}
               />
             </div>
           </div>
@@ -560,10 +598,12 @@ const UserProfile = () => {
                   onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
-                      address: { ...prev.address, pincode: e.target.value },
+                      address: { ...prev.address, pincode: e.target.value.replace(/\D/g, "").slice(0, 6) },
                     }))
                   }
                   className="w-full border rounded-lg px-3 py-2"
+                  maxLength={6}
+                  inputMode="numeric"
                 />
               </div>
             </div>
@@ -597,6 +637,8 @@ const UserProfile = () => {
                     }))
                   }
                   className="w-full border rounded-lg px-3 py-2"
+                  minLength={4}
+                  maxLength={20}
                 />
                 <select
                   value={form.nominee.relation}
@@ -641,6 +683,8 @@ const UserProfile = () => {
                     }))
                   }
                   className="w-full border rounded-lg px-3 py-2"
+                  minLength={4}
+                  maxLength={20}
                 />
                 <select
                   value={form.guarantor.relation}
@@ -665,10 +709,12 @@ const UserProfile = () => {
                   onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
-                      guarantor: { ...prev.guarantor, contact_no: e.target.value },
+                      guarantor: { ...prev.guarantor, contact_no: e.target.value.replace(/\D/g, "").slice(0, 10) },
                     }))
                   }
                   className="w-full border rounded-lg px-3 py-2"
+                  maxLength={10}
+                  inputMode="numeric"
                 />
               </div>
             ) : (
