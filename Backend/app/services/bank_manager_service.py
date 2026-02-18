@@ -278,13 +278,22 @@ class BankManagerService:
 
         # While pending, manager saves a draft for the user to review (and for approval apply).
         if approval_status == UserApprovalStatus.PENDING:
+            next_state = ((draft_payload.get("address") or {}).get("state") or "").strip()
+            update_data = {
+                "kyc_review_draft": draft_payload,
+                "kyc_review_draft_updated_at": datetime.utcnow(),
+                "kyc_review_draft_by": manager_id
+            }
+            pending_account = user.get("pending_account") or None
+            if pending_account and next_state:
+                update_data["pending_account"] = {
+                    **pending_account,
+                    "state": next_state,
+                    "ifsc_code": self._get_ifsc_for_state(next_state)
+                }
             await self.user_repo.collection.update_one(
                 {"_id": user["_id"]},
-                {"$set": {
-                    "kyc_review_draft": draft_payload,
-                    "kyc_review_draft_updated_at": datetime.utcnow(),
-                    "kyc_review_draft_by": manager_id
-                }}
+                {"$set": update_data}
             )
             return {"mode": "DRAFT_SAVED"}
 
@@ -302,6 +311,15 @@ class BankManagerService:
             "updated_at": datetime.utcnow(),
         }
         await self.user_repo.update_kyc(user_id, update_data)
+        next_state = ((update_data.get("address") or {}).get("state") or "").strip()
+        if next_state:
+            account = await self.account_repo.get_by_user_id(user_id)
+            if account and account.get("account_number"):
+                await self.account_repo.update_account_details(
+                    user_id,
+                    account.get("account_number"),
+                    self._get_ifsc_for_state(next_state)
+                )
         await self.user_repo.collection.update_one(
             {"_id": user["_id"]},
             {"$unset": {"kyc_review_draft": "", "kyc_review_draft_updated_at": "", "kyc_review_draft_by": ""}}

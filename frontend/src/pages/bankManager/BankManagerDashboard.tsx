@@ -105,6 +105,71 @@ type KycDraftForm = {
 const VALID_GENDERS = ["MALE", "FEMALE", "OTHER"] as const;
 const PAN_REGEX = /^[A-Z0-9]{10}$/;
 const PINCODE_REGEX = /^\d{6}$/;
+const INDIAN_STATES = [
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chhattisgarh",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+] as const;
+const STATE_IFSC_SUFFIX: Record<string, string> = {
+  "Andhra Pradesh": "000001",
+  "Arunachal Pradesh": "000002",
+  "Assam": "000003",
+  "Bihar": "000004",
+  "Chhattisgarh": "000005",
+  "Goa": "000006",
+  "Gujarat": "000007",
+  "Haryana": "000008",
+  "Himachal Pradesh": "000009",
+  "Jharkhand": "000010",
+  "Karnataka": "000011",
+  "Kerala": "000012",
+  "Madhya Pradesh": "000013",
+  "Maharashtra": "000014",
+  "Manipur": "000015",
+  "Meghalaya": "000016",
+  "Mizoram": "000017",
+  "Nagaland": "000018",
+  "Odisha": "000019",
+  "Punjab": "000020",
+  "Rajasthan": "000021",
+  "Sikkim": "000022",
+  "Tamil Nadu": "000023",
+  "Telangana": "000024",
+  "Tripura": "000025",
+  "Uttar Pradesh": "000026",
+  "Uttarakhand": "000027",
+  "West Bengal": "000028",
+};
+
+const getIfscForState = (state: string) => {
+  const suffix = STATE_IFSC_SUFFIX[(state || "").trim()];
+  return suffix ? `MONI0${suffix}` : "";
+};
 
 const normalizeDraft = (draft: KycDraftForm): KycDraftForm => ({
   aadhaar: (draft.aadhaar || "").replace(/\D/g, ""),
@@ -1111,7 +1176,14 @@ const BankManagerDashboard = () => {
                     <p><span className="text-gray-500">Name:</span> {details?.name || selectedRow?.name || "-"}</p>
                     <p><span className="text-gray-500">Phone:</span> {details?.phone || selectedRow?.phone || "-"}</p>
                     <p><span className="text-gray-500">Account No:</span> {details?.account_number || "-"}</p>
-                    <p><span className="text-gray-500">IFSC:</span> {details?.ifsc_code || "-"}</p>
+                      <p>
+                        <span className="text-gray-500">IFSC:</span>{" "}
+                        {details?.ifsc_code
+                          || accountDetails?.ifsc_code
+                          || kycDetails?.pending_account?.ifsc_code
+                          || getIfscForState(kycDraft?.address.state || "")
+                          || "-"}
+                      </p>
                     <p>
                       <span className="text-gray-500">Approval:</span>{" "}
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${approvalBadgeClass(details?.approval_status || selectedRow?.approval_status)}`}>
@@ -1238,17 +1310,42 @@ const BankManagerDashboard = () => {
                         </div>
                         <div>
                           <label className="text-xs text-gray-500">State</label>
-                          <input
+                          <select
                             value={kycDraft?.address.state || ""}
                             onChange={(e) => {
+                              const nextState = e.target.value;
                               setKycDraft((prev) => prev ? ({
                                 ...prev,
-                                address: { ...prev.address, state: e.target.value },
+                                address: { ...prev.address, state: nextState },
                               }) : prev);
                               setDraftDirty(true);
+                              setApprovalConfirmed(false);
+                              setAccountDetails((prev) => {
+                                if (!prev) return prev;
+                                return {
+                                  ...prev,
+                                  state: nextState,
+                                  ifsc_code: getIfscForState(nextState),
+                                };
+                              });
                             }}
                             className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
                             disabled={!canEditKycDraft}
+                          >
+                            <option value="">Select</option>
+                            {INDIAN_STATES.map((state) => (
+                              <option key={state} value={state}>
+                                {state}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-xs text-gray-500">IFSC Preview</label>
+                          <input
+                            value={getIfscForState(kycDraft?.address.state || "") || "-"}
+                            readOnly
+                            className="mt-1 w-full rounded border border-gray-300 bg-gray-100 px-2 py-1 text-gray-700"
                           />
                         </div>
                         <div>
