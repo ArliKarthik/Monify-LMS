@@ -76,3 +76,61 @@ body {
   from { transform: translateY(-10px) scale(0.96); opacity: 0; }
   to { transform: translateY(0) scale(1); opacity: 1; }
 }
+
+.user-dashboard-fade-in {
+  animation: dashboardFadeIn 480ms ease-out both;
+}
+
+.user-dashboard-slide-up {
+  animation: dashboardSlideUp 500ms ease-out both;
+}
+
+.dashboard-tab-indicator {
+  position: absolute;
+  inset: 0;
+  width: calc(50% - 2px);
+  margin: 1px;
+  border-radius: 0.65rem;
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  transition: transform 300ms ease;
+}
+
+.dashboard-ripple-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.dashboard-ripple-btn::after {
+  content: "";
+  position: absolute;
+  inset: -120%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, transparent 52%);
+  transform: scale(0);
+  transition: transform 450ms ease;
+}
+
+.dashboard-ripple-btn:active::after {
+  transform: scale(1);
+}
+
+.dashboard-shake {
+  animation: dashboardShake 380ms ease-in-out;
+}
+
+@keyframes dashboardFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes dashboardSlideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dashboardShake {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-4px); }
+  100% { transform: translateX(0); }
+}
