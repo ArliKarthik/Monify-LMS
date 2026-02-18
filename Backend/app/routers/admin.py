@@ -60,8 +60,14 @@ async def create_manager(
             detail="Admin access required"
         )
 
-    await service.create_manager(payload)
-    return {"message": "Manager created successfully"}
+    try:
+        manager = await service.create_manager(payload)
+        return manager
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
 
 
 @router.put("/managers/{manager_id}")
