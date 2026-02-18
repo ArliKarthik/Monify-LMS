@@ -102,6 +102,64 @@ type KycDraftForm = {
   };
 };
 
+const VALID_GENDERS = ["MALE", "FEMALE", "OTHER"] as const;
+const PAN_REGEX = /^[A-Z0-9]{10}$/;
+const PINCODE_REGEX = /^\d{6}$/;
+
+const normalizeDraft = (draft: KycDraftForm): KycDraftForm => ({
+  aadhaar: (draft.aadhaar || "").replace(/\D/g, ""),
+  pan: (draft.pan || "").trim().toUpperCase(),
+  dob: (draft.dob || "").trim(),
+  gender: (draft.gender || "").trim().toUpperCase(),
+  occupation: (draft.occupation || "").trim(),
+  address: {
+    line1: (draft.address?.line1 || "").trim(),
+    city: (draft.address?.city || "").trim(),
+    state: (draft.address?.state || "").trim(),
+    pincode: (draft.address?.pincode || "").replace(/\D/g, ""),
+  },
+});
+
+const validateDraft = (draft: KycDraftForm): { valid: boolean; message?: string; sanitized: KycDraftForm } => {
+  const sanitized = normalizeDraft(draft);
+
+  if (!/^\d{12}$/.test(sanitized.aadhaar)) {
+    return { valid: false, message: "Aadhaar must be exactly 12 digits", sanitized };
+  }
+  if (!PAN_REGEX.test(sanitized.pan)) {
+    return { valid: false, message: "PAN must be exactly 10 alphanumeric characters", sanitized };
+  }
+  if (!sanitized.dob) {
+    return { valid: false, message: "DOB is required", sanitized };
+  }
+
+  const dobDate = new Date(sanitized.dob);
+  if (Number.isNaN(dobDate.getTime())) {
+    return { valid: false, message: "DOB is invalid", sanitized };
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (dobDate > today) {
+    return { valid: false, message: "DOB cannot be a future date", sanitized };
+  }
+
+  if (!VALID_GENDERS.includes(sanitized.gender as typeof VALID_GENDERS[number])) {
+    return { valid: false, message: "Please select a valid gender", sanitized };
+  }
+  if (sanitized.occupation.length < 2 || sanitized.occupation.length > 15) {
+    return { valid: false, message: "Occupation must be between 2 and 15 characters", sanitized };
+  }
+  if (!sanitized.address.line1 || !sanitized.address.city || !sanitized.address.state) {
+    return { valid: false, message: "Address line, city, and state are required", sanitized };
+  }
+  if (!PINCODE_REGEX.test(sanitized.address.pincode)) {
+    return { valid: false, message: "Pincode must be exactly 6 digits", sanitized };
+  }
+
+  return { valid: true, sanitized };
+};
+
 type FilterState = {
   approval_status: "ALL" | ApprovalStatus;
   kyc_status: "ALL" | KYCStatus;
@@ -511,25 +569,15 @@ const BankManagerDashboard = () => {
 
   const saveDraft = async () => {
     if (!selectedUserId || !kycDraft) return;
-    const aadhaarDigits = kycDraft.aadhaar.replace(/\D/g, "");
-    if (aadhaarDigits.length !== 12) {
-      toast.push({ type: "error", message: "Aadhaar must be 12 digits" });
-      return;
-    }
-    if (!kycDraft.pan || !kycDraft.dob || !kycDraft.gender || !kycDraft.occupation) {
-      toast.push({ type: "error", message: "Complete all KYC fields before saving draft" });
-      return;
-    }
-    if (!kycDraft.address.line1 || !kycDraft.address.city || !kycDraft.address.state || !kycDraft.address.pincode) {
-      toast.push({ type: "error", message: "Complete address fields before saving draft" });
+    const result = validateDraft(kycDraft);
+    if (!result.valid) {
+      toast.push({ type: "error", message: result.message || "Invalid KYC details" });
       return;
     }
     try {
       setDraftSaving(true);
-      await BankManagerService.saveKycDraft(selectedUserId, {
-        ...kycDraft,
-        aadhaar: aadhaarDigits,
-      });
+      setKycDraft(result.sanitized);
+      await BankManagerService.saveKycDraft(selectedUserId, result.sanitized);
       toast.push({ type: "success", message: "KYC draft saved" });
       setDraftDirty(false);
       await openDetails(selectedUserId);
@@ -1096,6 +1144,8 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, aadhaar: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
+                            inputMode="numeric"
+                            maxLength={12}
                             className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
                             disabled={!canEditKycDraft}
                           />
@@ -1108,6 +1158,7 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, pan: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
+                            maxLength={10}
                             className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
                             disabled={!canEditKycDraft}
                           />
@@ -1150,6 +1201,7 @@ const BankManagerDashboard = () => {
                               setKycDraft((prev) => prev ? ({ ...prev, occupation: e.target.value }) : prev);
                               setDraftDirty(true);
                             }}
+                            maxLength={15}
                             className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
                             disabled={!canEditKycDraft}
                           />
@@ -1210,6 +1262,8 @@ const BankManagerDashboard = () => {
                               }) : prev);
                               setDraftDirty(true);
                             }}
+                            inputMode="numeric"
+                            maxLength={6}
                             className="mt-1 w-full rounded border border-gray-300 px-2 py-1 disabled:bg-gray-100"
                             disabled={!canEditKycDraft}
                           />
