@@ -137,11 +137,11 @@ class UserService:
         user_obj_id = ObjectId(str(user["_id"]))
         doc_types = await db.user_documents.distinct("doc_type", {"user_id": user_obj_id})
         doc_set = {str(t).upper() for t in doc_types}
-        required_doc_types = {"AADHAAR", "PAN"}
-        missing = [d for d in sorted(required_doc_types) if d not in doc_set]
-        if missing:
+        # Require at least one identity document before KYC submission.
+        required_any_of = {"AADHAAR", "PAN", "DRIVING_LICENCE"}
+        if not (doc_set & required_any_of):
             raise ValueError(
-                f"Upload mandatory identity documents before KYC submission: {', '.join(missing)}"
+                "Upload at least one identity document (AADHAAR / PAN / DRIVING_LICENCE) before KYC submission"
             )
 
         today = date.today()
