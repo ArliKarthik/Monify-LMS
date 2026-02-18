@@ -28,6 +28,7 @@ passlib[bcrypt]==1.7.4
 # Payments
 # =========================
 stripe==14.3.0
+reportlab==4.2.2
 
 # =========================
 # Testing

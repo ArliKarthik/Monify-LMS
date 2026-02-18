@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
+from io import BytesIO
 from typing import Optional
  
 from app.auth.dependencies import get_current_user, AuthContext
@@ -176,3 +178,52 @@ async def finalize_loan(
         )
  
     return {"message": "Loan finalized successfully"}
+
+
+# =========================
+# NOC APPROVAL (POST-CLOSURE)
+# =========================
+@router.post("/applications/{loan_id}/noc/approve")
+async def approve_noc(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.LOAN_MANAGER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
+
+    try:
+        return await service.approve_noc(loan_id=loan_id, manager_id=auth.user_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+
+@router.get("/applications/{loan_id}/noc/download")
+async def download_noc(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.LOAN_MANAGER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
+
+    try:
+        pdf_bytes, file_name = await service.generate_noc_pdf_for_manager(loan_id=loan_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    return StreamingResponse(
+        BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+    )

@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Header, HTTPException, status, Depends, Query
+from fastapi.responses import StreamingResponse
+from io import BytesIO
 from typing import Optional
 from app.schemas.loan_application import (
     LoanApplicationCreateRequest,
@@ -93,6 +95,40 @@ async def get_loan_details(
         return await service.get_user_loan_details(auth.user_id, loan_id)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.get("/{loan_id}/noc")
+async def get_loan_noc_details(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403)
+
+    try:
+        return await service.get_user_noc_details(auth.user_id, loan_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.get("/{loan_id}/noc/download")
+async def download_loan_noc(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403)
+
+    try:
+        pdf_bytes, file_name = await service.generate_user_noc_pdf(auth.user_id, loan_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return StreamingResponse(
+        BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+    )
 
 
 # =========================

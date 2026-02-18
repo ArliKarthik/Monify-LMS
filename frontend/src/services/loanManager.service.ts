@@ -148,4 +148,19 @@ export const LoanManagerService = {
 
   },
 
+  async approveNoc(loanId: string) {
+    const response = await apiClient.post(
+      `/manager/loan/applications/${loanId}/noc/approve`
+    );
+    return response.data;
+  },
+
+  async downloadNoc(loanId: string): Promise<Blob> {
+    const response = await apiClient.get(
+      `/manager/loan/applications/${loanId}/noc/download`,
+      { responseType: "blob" }
+    );
+    return response.data as Blob;
+  },
+
 };

@@ -8,7 +8,9 @@ from app.repositories.loan_application_repository import LoanApplicationReposito
 from app.repositories.loan_repository import LoanRepository
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.user_repository import UserRepository
+from app.repositories.manager_repository import ManagerRepository
 from app.services.loan_application_service import calculate_emi
+from app.services.noc_pdf_service import NOCPdfService
 from app.enums.loan import LoanApplicationStatus, SystemDecision
 from app.schemas.loan_decision import LoanDecision
 from app.services.account_service import AccountService
@@ -27,7 +29,9 @@ class LoanManagerService:
         self.loan_repo = LoanRepository()
         self.audit_repo = AuditLogRepository()
         self.user_repo = UserRepository()
+        self.manager_repo = ManagerRepository()
         self.account_service = AccountService()
+        self.noc_pdf_service = NOCPdfService()
 
     # -----------------------------
     # Internal audit helper
@@ -55,6 +59,17 @@ class LoanManagerService:
         except Exception:
             # keep business logic resilient to audit write failures
             return
+
+    async def _resolve_manager_name(self, manager_id: ObjectId | None) -> str | None:
+        if not manager_id:
+            return None
+        try:
+            manager = await self.manager_repo.find_by_id(str(manager_id))
+            if manager and manager.get("name"):
+                return str(manager.get("name"))
+        except Exception:
+            return None
+        return None
 
     # =====================================================
     # INTERNAL: CREATE ACTIVE LOAN + EMI SCHEDULE
@@ -135,6 +150,7 @@ class LoanManagerService:
                 user_doc = await self.user_repo.find_by_id(str(loan["user_id"]))
             except Exception:
                 user_doc = None
+            noc_manager_name = await self._resolve_manager_name(loan.get("noc_approved_by"))
 
             result.append({
                 "loan_id": str(loan["_id"]),
@@ -157,7 +173,12 @@ class LoanManagerService:
                 "finalized_at": loan.get("finalized_at"),
                 "disbursed": loan.get("disbursed", False),
                 "disbursed_at": loan.get("disbursed_at"),
-                "income_slip_url": loan.get("income_slip_url")
+                "income_slip_url": loan.get("income_slip_url"),
+                "noc_status": loan.get("noc_status"),
+                "noc_approved_at": loan.get("noc_approved_at"),
+                "noc_generated_at": loan.get("noc_generated_at"),
+                "noc_reference_no": loan.get("noc_reference_no"),
+                "noc_approved_by_name": noc_manager_name,
             })
 
         return result
@@ -543,6 +564,93 @@ class LoanManagerService:
         })
 
         return {"message": "Loan finalized successfully"}
+
+    # =====================================================
+    # APPROVE NOC AFTER LOAN CLOSURE
+    # =====================================================
+    async def approve_noc(self, loan_id: str, manager_id: str):
+        loan_app = await self.loan_app_repo.find_by_id(loan_id)
+        if not loan_app:
+            raise ValueError("Loan application not found")
+
+        if loan_app.get("status") != LoanApplicationStatus.CLOSED:
+            raise ValueError("NOC can only be approved after loan closure")
+
+        if loan_app.get("noc_status") == "APPROVED":
+            raise ValueError("NOC already approved")
+
+        now = datetime.utcnow()
+        reference_no = loan_app.get("noc_reference_no") or f"NOC-{loan_id[-8:].upper()}"
+
+        await self.loan_app_repo.collection.update_one(
+            {"_id": ObjectId(loan_id)},
+            {
+                "$set": {
+                    "noc_status": "APPROVED",
+                    "noc_approved_by": ObjectId(manager_id),
+                    "noc_approved_at": now,
+                    "noc_reference_no": reference_no,
+                }
+            }
+        )
+
+        await self._log_audit(
+            actor_id=manager_id,
+            action="NOC_APPROVED",
+            entity_id=loan_id,
+            remarks=f"NOC reference {reference_no}",
+        )
+
+        return {
+            "message": "NOC approved successfully",
+            "noc_reference_no": reference_no,
+            "noc_status": "APPROVED",
+        }
+
+    async def generate_noc_pdf_for_manager(self, loan_id: str):
+        loan_app = await self.loan_app_repo.find_by_id(loan_id)
+        if not loan_app:
+            raise ValueError("Loan application not found")
+
+        if loan_app.get("status") != LoanApplicationStatus.CLOSED:
+            raise ValueError("Loan is not closed yet")
+        if loan_app.get("noc_status") != "APPROVED":
+            raise ValueError("NOC is pending approval")
+
+        user = await self.user_repo.find_by_id(str(loan_app.get("user_id")))
+        if not user:
+            raise ValueError("User not found")
+
+        manager_name = "Loan Manager"
+        approved_by = loan_app.get("noc_approved_by")
+        if approved_by:
+            manager = await self.manager_repo.find_by_id(str(approved_by))
+            if manager and manager.get("name"):
+                manager_name = str(manager.get("name"))
+
+        generated_at = datetime.utcnow()
+        reference_no = loan_app.get("noc_reference_no") or f"NOC-{loan_id[-8:].upper()}"
+
+        amount_raw = loan_app.get("loan_amount")
+        loan_amount = float(amount_raw.to_decimal()) if hasattr(amount_raw, "to_decimal") else float(amount_raw or 0.0)
+
+        pdf_bytes = self.noc_pdf_service.generate_pdf(
+            reference_no=reference_no,
+            borrower_name=str(user.get("name") or "Borrower"),
+            loan_id=str(loan_app["_id"]),
+            loan_type=str(loan_app.get("loan_type") or ""),
+            loan_amount=loan_amount,
+            closed_at=loan_app.get("closed_at"),
+            manager_name=manager_name,
+            generated_at=generated_at,
+        )
+
+        await self.loan_app_repo.collection.update_one(
+            {"_id": ObjectId(loan_id)},
+            {"$set": {"noc_generated_at": generated_at, "noc_reference_no": reference_no}},
+        )
+
+        return pdf_bytes, f"Monify_NOC_{loan_id}.pdf"
     # =====================================================
     # LIST FINALIZED LOANS
     # =====================================================
@@ -574,7 +682,11 @@ class LoanManagerService:
                 "finalized_at": loan.get("finalized_at"),
                 "finalized_by": str(loan.get("finalized_by"))
                 if loan.get("finalized_by") else None,
-                "income_slip_url": loan.get("income_slip_url")
+                "income_slip_url": loan.get("income_slip_url"),
+                "noc_status": loan.get("noc_status"),
+                "noc_approved_at": loan.get("noc_approved_at"),
+                "noc_generated_at": loan.get("noc_generated_at"),
+                "noc_reference_no": loan.get("noc_reference_no"),
             })
 
         return result
@@ -612,7 +724,8 @@ class LoanManagerService:
                 if loan.get("active_loan_id") else None,
                 "escalated_reason": loan.get("escalated_reason"),
                 "escalated_at": loan.get("escalated_at"),
-                "income_slip_url": loan.get("income_slip_url")
+                "income_slip_url": loan.get("income_slip_url"),
+                "noc_status": loan.get("noc_status"),
             })
 
         return result
@@ -650,7 +763,11 @@ class LoanManagerService:
                 "escalated_reason": loan.get("escalated_reason"),
                 "escalated_at": loan.get("escalated_at"),
                 "finalized_at": loan.get("finalized_at"),
-                "income_slip_url": loan.get("income_slip_url")
+                "income_slip_url": loan.get("income_slip_url"),
+                "noc_status": loan.get("noc_status"),
+                "noc_approved_at": loan.get("noc_approved_at"),
+                "noc_generated_at": loan.get("noc_generated_at"),
+                "noc_reference_no": loan.get("noc_reference_no"),
             })
 
         return result

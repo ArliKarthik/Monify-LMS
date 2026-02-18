@@ -35,9 +35,14 @@ export interface LoanApplicationDTO {
   disbursed?: boolean;
   disbursed_at?: string | null;
   income_slip_url?: string | null;
+  noc_status?: "PENDING" | "APPROVED" | null;
+  noc_approved_at?: string | null;
+  noc_generated_at?: string | null;
+  noc_reference_no?: string | null;
+  noc_approved_by_name?: string | null;
 
   // existing fields
-  loan_status: "PENDING" | "APPROVED" | "REJECTED";
+  loan_status: "PENDING" | "APPROVED" | "REJECTED" | "FINALIZED" | "CLOSED" | "ESCALATED";
   system_decision?: string;
   created_at?: string;
 }

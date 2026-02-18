@@ -49,8 +49,14 @@ const UserPage = () => {
           accountStatus: u.approval_status,
           kycStatus: u.kyc_status,
           createdAt: u.created_at,
+          loanId: loan?.loan_id,
           loanAmount: loan?.loan_amount ?? 0,
           loanStatus: loan?.loan_status ?? "NO_LOAN",
+          nocStatus: loan?.noc_status ?? null,
+          nocReferenceNo: loan?.noc_reference_no ?? null,
+          nocApprovedAt: loan?.noc_approved_at ?? null,
+          nocGeneratedAt: loan?.noc_generated_at ?? null,
+          nocApprovedByName: loan?.noc_approved_by_name ?? null,
         };
       });
 

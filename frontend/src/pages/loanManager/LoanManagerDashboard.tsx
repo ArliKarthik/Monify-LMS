@@ -154,6 +154,7 @@ const LoanManagerDashboard = () => {
             <option value="APPROVED">APPROVED</option>
             <option value="REJECTED">REJECTED</option>
             <option value="FINALIZED">FINALIZED</option>
+            <option value="CLOSED">CLOSED</option>
           </select>
         </div>
       </div>

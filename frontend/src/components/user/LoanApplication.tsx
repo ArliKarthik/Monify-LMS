@@ -153,6 +153,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
   const [detailsError, setDetailsError] = useState<string | null>(null);
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [loanDetails, setLoanDetails] = useState<LoanDetailsResponse | null>(null);
+  const [nocDownloading, setNocDownloading] = useState(false);
 
   const toast = useToast();
 
@@ -452,6 +453,8 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                               ? "bg-red-100 text-red-800"
                               : loan.status === "PENDING"
                               ? "bg-yellow-100 text-yellow-800"
+                              : loan.status === "CLOSED"
+                              ? "bg-emerald-100 text-emerald-800"
                               : "bg-gray-100 text-gray-800"
                           }`}
                         >
@@ -709,6 +712,55 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                     <div className="text-xs text-gray-500">Penalties</div>
                     <div className="text-sm text-gray-900 mt-1">
                       {loanDetails.penalties_total ? `Rs. ${Number(loanDetails.penalties_total).toLocaleString("en-IN")}` : "None"}
+                    </div>
+                  </div>
+
+                  <div className="rounded border p-3">
+                    <div className="text-xs text-gray-500">NOC Status</div>
+                    <div className="text-sm text-gray-900 mt-1">
+                      {loanDetails.noc?.status || "Not available"}
+                    </div>
+                    <div className="text-xs text-gray-600 mt-1">
+                      Reference: {loanDetails.noc?.reference_no || "-"}
+                    </div>
+                    <div className="text-xs text-gray-600">
+                      Approved By: {loanDetails.noc?.approved_by?.name || "-"}
+                    </div>
+                    <div className="text-xs text-gray-600">
+                      Monify Stamp: Applied on generated NOC PDF
+                    </div>
+                    <div className="mt-3">
+                      <button
+                        type="button"
+                        className="px-3 py-1.5 border rounded bg-white hover:bg-gray-50 disabled:opacity-50"
+                        disabled={!loanDetails.noc?.can_download || nocDownloading}
+                        onClick={async () => {
+                          if (!selectedLoanId) return;
+                          try {
+                            setNocDownloading(true);
+                            const blob = await LoanDetailsService.downloadNoc(selectedLoanId);
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                            a.href = url;
+                            a.download = `Monify_NOC_${selectedLoanId}.pdf`;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            URL.revokeObjectURL(url);
+                            toast.push({ type: "success", message: "NOC downloaded successfully" });
+                          } catch (e: unknown) {
+                            const maybe = e as { response?: { data?: { detail?: string } } };
+                            toast.push({
+                              type: "error",
+                              message: maybe?.response?.data?.detail || "Failed to download NOC",
+                            });
+                          } finally {
+                            setNocDownloading(false);
+                          }
+                        }}
+                      >
+                        {nocDownloading ? "Downloading..." : "Download NOC"}
+                      </button>
                     </div>
                   </div>
                 </>
