@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import type { User } from "../../../types/user";
 import { AdminUserService } from "../../../services/adminUser.service";
-import type { Transaction, AccountDetails, UserDocument } from "../../../services/adminUser.service";
+import type { Transaction, AccountDetails, UserDocument, AdminLoanNoc } from "../../../services/adminUser.service";
 import Pagination from "../../common/Pagination";
 import DocumentPreviewModal from "./DocumentPreviewModal";
 
@@ -18,6 +18,11 @@ interface LoanTabProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
+  loanNoc: AdminLoanNoc | null;
+  loadingNoc: boolean;
+  nocError: string | null;
+  downloadingNoc: boolean;
+  onDownloadNoc: () => void;
 }
 
 interface PersonalTabProps {
@@ -45,6 +50,10 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
   const [documents, setDocuments] = useState<UserDocument[]>([]);
   const [loadingAccount, setLoadingAccount] = useState(false);
   const [loadingDocs, setLoadingDocs] = useState(false);
+  const [loanNoc, setLoanNoc] = useState<AdminLoanNoc | null>(null);
+  const [loadingNoc, setLoadingNoc] = useState(false);
+  const [nocError, setNocError] = useState<string | null>(null);
+  const [downloadingNoc, setDownloadingNoc] = useState(false);
 
   const [tab, setTab] = useState<"personal" | "loan">("personal");
 
@@ -52,6 +61,7 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
   const [previewDocId, setPreviewDocId] = useState<string | null>(null);
   const [previewDocName, setPreviewDocName] = useState<string>("");
   const [previewDocType, setPreviewDocType] = useState<string | undefined>();
+  const [nocPreviewUrl, setNocPreviewUrl] = useState<string | null>(null);
 
   const openDocumentPreview = (doc: UserDocument) => {
     setPreviewDocId(doc.document_id);
@@ -117,6 +127,32 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
     fetchTransactions();
   }, [tab, user, skip]);
 
+  useEffect(() => {
+    if (tab !== "loan") return;
+    const loanId = user.loanId;
+    if (!loanId || user.loanStatus !== "CLOSED") {
+      setLoanNoc(null);
+      setNocError(null);
+      return;
+    }
+
+    const fetchNoc = async () => {
+      try {
+        setLoadingNoc(true);
+        setNocError(null);
+        const data = await AdminUserService.getLoanNoc(loanId);
+        setLoanNoc(data);
+      } catch (error: any) {
+        setLoanNoc(null);
+        setNocError(error?.response?.data?.detail || "Failed to fetch NOC details");
+      } finally {
+        setLoadingNoc(false);
+      }
+    };
+
+    fetchNoc();
+  }, [tab, user.loanId, user.loanStatus]);
+
   const currentPage = Math.floor(skip / limit) + 1;
   const totalPages = Math.ceil(total / limit);
 
@@ -127,6 +163,14 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
   useEffect(() => {
     setSkip(0);
   }, [user]);
+
+  useEffect(() => {
+    return () => {
+      if (nocPreviewUrl) {
+        URL.revokeObjectURL(nocPreviewUrl);
+      }
+    };
+  }, [nocPreviewUrl]);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -172,6 +216,21 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
             currentPage={currentPage}
             totalPages={totalPages}
             onPageChange={handlePageChange}
+            loanNoc={loanNoc}
+            loadingNoc={loadingNoc}
+            nocError={nocError}
+            downloadingNoc={downloadingNoc}
+            onDownloadNoc={async () => {
+              if (!user.loanId) return;
+              try {
+                setDownloadingNoc(true);
+                const blob = await AdminUserService.downloadLoanNoc(user.loanId);
+                const url = URL.createObjectURL(blob);
+                setNocPreviewUrl(url);
+              } finally {
+                setDownloadingNoc(false);
+              }
+            }}
           />
         )}
 
@@ -186,6 +245,29 @@ const UserDetailsModal = ({ user, onClose }: Props) => {
           isOpen={!!previewDocId}
           onClose={() => setPreviewDocId(null)}
         />
+      )}
+
+      {nocPreviewUrl && (
+        <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl h-[92vh] flex flex-col">
+            <div className="flex justify-between items-center p-4 border-b">
+              <h3 className="text-lg font-semibold text-gray-900">NOC Preview</h3>
+              <button
+                type="button"
+                onClick={() => {
+                  URL.revokeObjectURL(nocPreviewUrl);
+                  setNocPreviewUrl(null);
+                }}
+                className="px-3 py-1.5 border rounded hover:bg-gray-50"
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex-1 bg-gray-100">
+              <iframe src={nocPreviewUrl} className="w-full h-full border-0" title="NOC Preview" />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
@@ -316,7 +398,12 @@ const LoanTab = ({
     loading,
     currentPage,
     totalPages,
-    onPageChange
+    onPageChange,
+    loanNoc,
+    loadingNoc,
+    nocError,
+    downloadingNoc,
+    onDownloadNoc
   }: LoanTabProps) => {
   const loanAmount = user.loanAmount ?? 0;
   const loanStatus = user.loanStatus ?? "NO_LOAN";
@@ -333,6 +420,33 @@ const LoanTab = ({
       <div className="p-4 border rounded bg-gray-100">
         <p className="text-sm">Loan Status</p>
         <p className="font-semibold">{loanStatus}</p>
+      </div>
+
+      <div className="p-4 border rounded bg-indigo-50">
+        <p className="text-sm font-semibold mb-2">NOC</p>
+        {loanStatus !== "CLOSED" ? (
+          <p className="text-sm text-gray-600">NOC is available only after loan closure.</p>
+        ) : loadingNoc ? (
+          <p className="text-sm text-gray-600">Loading NOC details...</p>
+        ) : nocError ? (
+          <p className="text-sm text-red-600">{nocError}</p>
+        ) : (
+          <div className="space-y-1 text-sm">
+            <p><strong>Status:</strong> {loanNoc?.status || user.nocStatus || "PENDING"}</p>
+            <p><strong>Reference:</strong> {loanNoc?.reference_no || user.nocReferenceNo || "—"}</p>
+            <p><strong>Approved By:</strong> {loanNoc?.approved_by_name || user.nocApprovedByName || "—"}</p>
+            <p><strong>Approved At:</strong> {loanNoc?.approved_at ? new Date(loanNoc.approved_at).toLocaleString() : "—"}</p>
+            <p><strong>Monify Stamp:</strong> Applied in generated NOC PDF</p>
+            <button
+              type="button"
+              className="mt-2 px-3 py-1.5 border rounded bg-white hover:bg-gray-50 disabled:opacity-50"
+              disabled={!(loanNoc?.can_view || user.nocStatus === "APPROVED") || downloadingNoc}
+              onClick={onDownloadNoc}
+            >
+              {downloadingNoc ? "Opening..." : "View NOC"}
+            </button>
+          </div>
+        )}
       </div>
 
       <h3 className="text-lg font-semibold mb-3">

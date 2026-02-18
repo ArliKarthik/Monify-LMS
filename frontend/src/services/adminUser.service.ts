@@ -42,6 +42,16 @@ export interface UserDocument {
   url?: string;
 }
 
+export interface AdminLoanNoc {
+  loan_id: string;
+  status: "PENDING" | "APPROVED";
+  reference_no?: string | null;
+  approved_at?: string | null;
+  generated_at?: string | null;
+  approved_by_name?: string | null;
+  can_view: boolean;
+}
+
 export const AdminUserService = {
   async getUserTransactions(
     userId: string,
@@ -76,6 +86,18 @@ export const AdminUserService = {
 
   async fetchDocumentBlob(documentId: string): Promise<Blob> {
     const res = await apiClient.get(`/uploads/identity-docs/${documentId}`, {
+      responseType: "blob",
+    });
+    return res.data as Blob;
+  },
+
+  async getLoanNoc(loanId: string): Promise<AdminLoanNoc> {
+    const response = await apiClient.get(`/admin/loans/${loanId}/noc`);
+    return response.data as AdminLoanNoc;
+  },
+
+  async downloadLoanNoc(loanId: string): Promise<Blob> {
+    const res = await apiClient.get(`/admin/loans/${loanId}/noc/download`, {
       responseType: "blob",
     });
     return res.data as Blob;

@@ -2,6 +2,8 @@ export type LoanStatus =
   | "APPROVED"
   | "REJECTED"
   | "PENDING"
+  | "FINALIZED"
+  | "CLOSED"
   | "NO_LOAN"
   | "ESCALATED";
 
@@ -61,4 +63,10 @@ export interface User {
   cibilScore?: number;
   emiPaid?: number;
   emiTotal?: number;
+  loanId?: string;
+  nocStatus?: "PENDING" | "APPROVED" | null;
+  nocReferenceNo?: string | null;
+  nocApprovedAt?: string | null;
+  nocGeneratedAt?: string | null;
+  nocApprovedByName?: string | null;
 }

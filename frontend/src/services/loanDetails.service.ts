@@ -30,6 +30,34 @@ export type LoanDetailsResponse = {
     name?: string;
     phone?: string;
   } | null;
+  noc?: {
+    status?: "PENDING" | "APPROVED" | null;
+    reference_no?: string | null;
+    approved_at?: string | null;
+    generated_at?: string | null;
+    can_download?: boolean;
+    approved_by?: {
+      id?: string;
+      manager_id?: string;
+      name?: string;
+      phone?: string;
+    } | null;
+  } | null;
+};
+
+export type LoanNocDetailsResponse = {
+  loan_id: string;
+  status: "PENDING" | "APPROVED";
+  reference_no?: string | null;
+  approved_at?: string | null;
+  generated_at?: string | null;
+  can_download: boolean;
+  approved_by?: {
+    id?: string;
+    manager_id?: string;
+    name?: string;
+    phone?: string;
+  } | null;
 };
 
 const tryGet = async (path: string) => {
@@ -54,6 +82,47 @@ export const LoanDetailsService = {
         } catch (e2: unknown) {
           if (isNotFound(e2)) {
             return (await tryGet(`/loans/loans/loans/${loanId}/details`)) as LoanDetailsResponse;
+          }
+          throw e2;
+        }
+      }
+      throw e;
+    }
+  },
+
+  async getNocDetails(loanId: string): Promise<LoanNocDetailsResponse> {
+    try {
+      return (await tryGet(`/loans/${loanId}/noc`)) as LoanNocDetailsResponse;
+    } catch (e: unknown) {
+      if (isNotFound(e)) {
+        try {
+          return (await tryGet(`/loans/loans/${loanId}/noc`)) as LoanNocDetailsResponse;
+        } catch (e2: unknown) {
+          if (isNotFound(e2)) {
+            return (await tryGet(`/loans/loans/loans/${loanId}/noc`)) as LoanNocDetailsResponse;
+          }
+          throw e2;
+        }
+      }
+      throw e;
+    }
+  },
+
+  async downloadNoc(loanId: string): Promise<Blob> {
+    const downloadTry = async (path: string) => {
+      const res = await apiClient.get(path, { responseType: "blob" });
+      return res.data as Blob;
+    };
+
+    try {
+      return await downloadTry(`/loans/${loanId}/noc/download`);
+    } catch (e: unknown) {
+      if (isNotFound(e)) {
+        try {
+          return await downloadTry(`/loans/loans/${loanId}/noc/download`);
+        } catch (e2: unknown) {
+          if (isNotFound(e2)) {
+            return await downloadTry(`/loans/loans/loans/${loanId}/noc/download`);
           }
           throw e2;
         }

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useToast } from "../../context/ToastContext";
 import type { LoanApplicationDTO } from "../../types/loan";
 import { LoanManagerService } from "../../services/loanManager.service";
@@ -22,6 +22,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
   const [finalInterest, setFinalInterest] = useState<number | "">(loan.interest_rate ?? "");
   const [finalTenure, setFinalTenure] = useState<number | "">(loan.tenure_months ?? "");
   const [viewingDocument, setViewingDocument] = useState(false);
+  const [nocPreviewUrl, setNocPreviewUrl] = useState<string | null>(null);
 
   const isEscalated = (loan as any).escalated ?? false;
   const status = (loan as any).loan_status ?? loan.loan_status ?? null;
@@ -32,6 +33,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
   let canReject = false;
   let canEscalate = false;
   let canFinalize = false;
+  let canApproveNoc = false;
   let actionMessage = "";
 
   if (systemDecision === "AUTO_APPROVED") {
@@ -61,6 +63,10 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
       // Rejected: no actions allowed
       actionMessage = "This loan has been rejected and cannot be modified.";
     }
+  }
+
+  if (status === "CLOSED" && loan.noc_status !== "APPROVED") {
+    canApproveNoc = true;
   }
 
   const showAnyActions = context === "dashboard";
@@ -149,6 +155,44 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
     }
   };
 
+  const doApproveNoc = async () => {
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      await LoanManagerService.approveNoc(loan.loan_id);
+      toast.push({ type: 'success', message: 'NOC approved successfully' });
+      onSaved && onSaved();
+      onClose();
+    } catch (err: any) {
+      console.error(err);
+      setActionError(err?.response?.data?.detail || "Failed to approve NOC");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const viewNoc = async () => {
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      const blob = await LoanManagerService.downloadNoc(loan.loan_id);
+      const url = URL.createObjectURL(blob);
+      setNocPreviewUrl(url);
+    } catch (err: any) {
+      setActionError(err?.response?.data?.detail || "Failed to open NOC");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (nocPreviewUrl) {
+        URL.revokeObjectURL(nocPreviewUrl);
+      }
+    };
+  }, [nocPreviewUrl]);
+
   const toast = useToast();
 
   return (
@@ -173,6 +217,10 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           <div><strong>Escalated At:</strong> {(loan as any).escalated_at ?? "-"}</div>
           <div><strong>Finalized At:</strong> {loan.finalized_at ?? "-"}</div>
           <div><strong>Disbursed:</strong> {loan.disbursed ? `Yes (${loan.disbursed_at ?? "-"})` : "No"}</div>
+          <div><strong>NOC Status:</strong> {loan.noc_status ?? "-"}</div>
+          <div><strong>NOC Reference:</strong> {loan.noc_reference_no ?? "-"}</div>
+          <div><strong>NOC Approved By:</strong> {loan.noc_approved_by_name ?? "-"}</div>
+          <div><strong>NOC Approved At:</strong> {loan.noc_approved_at ?? "-"}</div>
         </div>
 
         {loan.income_slip_url && (
@@ -224,6 +272,16 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
               {canFinalize && (
                 <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting}>Finalize</button>
               )}
+              {canApproveNoc && (
+                <button className="bg-indigo-600 text-white px-3 py-1 rounded" onClick={doApproveNoc} disabled={submitting}>
+                  Approve NOC
+                </button>
+              )}
+              {loan.noc_status === "APPROVED" && (
+                <button className="bg-white border border-indigo-600 text-indigo-700 px-3 py-1 rounded" onClick={viewNoc} disabled={submitting}>
+                  View NOC
+                </button>
+              )}
             </>
           )}
 
@@ -240,6 +298,33 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           documentName="Income Slip"
           onClose={() => setViewingDocument(false)}
         />
+      )}
+
+      {nocPreviewUrl && (
+        <div className="fixed inset-0 flex items-center justify-center z-[60]">
+          <div className="absolute inset-0 bg-black/40" onClick={() => {
+            URL.revokeObjectURL(nocPreviewUrl);
+            setNocPreviewUrl(null);
+          }} />
+          <div className="relative bg-white rounded shadow-2xl w-11/12 h-5/6 z-10 flex flex-col">
+            <div className="flex items-center justify-between border-b p-4">
+              <h3 className="text-lg font-semibold">NOC Preview</h3>
+              <button
+                type="button"
+                className="px-3 py-1 rounded border"
+                onClick={() => {
+                  URL.revokeObjectURL(nocPreviewUrl);
+                  setNocPreviewUrl(null);
+                }}
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex-1 bg-gray-100">
+              <iframe src={nocPreviewUrl} title="NOC Preview" className="w-full h-full border-0" />
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

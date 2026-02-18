@@ -13,6 +13,7 @@ from app.repositories.loan_application_repository import LoanApplicationReposito
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.transaction_repository import TransactionRepository
 from app.utils.mongo_serializer import serialize_mongo
+from app.services.noc_pdf_service import NOCPdfService
 
 
 class AdminService:
@@ -22,6 +23,7 @@ class AdminService:
         self.loan_repo = LoanApplicationRepository()
         self.audit_repo = AuditLogRepository()
         self.tx_repo = TransactionRepository()
+        self.noc_pdf_service = NOCPdfService()
     def _convert_decimal(self, value):
         if isinstance(value, Decimal128):
             return float(value.to_decimal())
@@ -300,6 +302,13 @@ class AdminService:
         loans = []
 
         async for loan in cursor:
+            noc_manager_name = None
+            noc_approved_by = loan.get("noc_approved_by")
+            if noc_approved_by:
+                manager = await self.manager_repo.find_by_id(str(noc_approved_by))
+                if manager and manager.get("name"):
+                    noc_manager_name = str(manager.get("name"))
+
             loans.append({
                 "loan_id": str(loan["_id"]),
                 "user_id": str(loan.get("user_id")),
@@ -309,9 +318,87 @@ class AdminService:
                 "tenure_months": loan.get("tenure_months"),
                 "interest_rate": self._convert_decimal(loan.get("interest_rate")),
                 "emi_preview": self._convert_decimal(loan.get("emi_preview")),
+                "noc_status": loan.get("noc_status"),
+                "noc_reference_no": loan.get("noc_reference_no"),
+                "noc_approved_at": loan.get("noc_approved_at"),
+                "noc_generated_at": loan.get("noc_generated_at"),
+                "noc_approved_by_name": noc_manager_name,
             })
 
         return loans
+
+    async def get_loan_noc(self, loan_id: str):
+        if not ObjectId.is_valid(loan_id):
+            raise ValueError("Invalid loan id")
+
+        loan = await self.loan_repo.collection.find_one({"_id": ObjectId(loan_id)})
+        if not loan:
+            raise ValueError("Loan not found")
+        if loan.get("status") != LoanApplicationStatus.CLOSED:
+            raise ValueError("Loan is not closed yet")
+
+        manager_name = None
+        noc_approved_by = loan.get("noc_approved_by")
+        if noc_approved_by:
+            manager = await self.manager_repo.find_by_id(str(noc_approved_by))
+            if manager and manager.get("name"):
+                manager_name = str(manager.get("name"))
+
+        return {
+            "loan_id": str(loan["_id"]),
+            "status": loan.get("noc_status") or "PENDING",
+            "reference_no": loan.get("noc_reference_no"),
+            "approved_at": loan.get("noc_approved_at"),
+            "generated_at": loan.get("noc_generated_at"),
+            "approved_by_name": manager_name,
+            "can_view": bool(loan.get("noc_status") == "APPROVED"),
+        }
+
+    async def download_loan_noc(self, loan_id: str):
+        if not ObjectId.is_valid(loan_id):
+            raise ValueError("Invalid loan id")
+
+        loan = await self.loan_repo.collection.find_one({"_id": ObjectId(loan_id)})
+        if not loan:
+            raise ValueError("Loan not found")
+        if loan.get("status") != LoanApplicationStatus.CLOSED:
+            raise ValueError("Loan is not closed yet")
+        if loan.get("noc_status") != "APPROVED":
+            raise ValueError("NOC is not approved yet")
+
+        user = await self.user_repo.find_by_id(str(loan.get("user_id")))
+        if not user:
+            raise ValueError("User not found")
+
+        manager_name = "Loan Manager"
+        noc_approved_by = loan.get("noc_approved_by")
+        if noc_approved_by:
+            manager = await self.manager_repo.find_by_id(str(noc_approved_by))
+            if manager and manager.get("name"):
+                manager_name = str(manager.get("name"))
+
+        now = datetime.utcnow()
+        reference_no = loan.get("noc_reference_no") or f"NOC-{loan_id[-8:].upper()}"
+        amount_raw = loan.get("loan_amount")
+        loan_amount = float(amount_raw.to_decimal()) if hasattr(amount_raw, "to_decimal") else float(amount_raw or 0.0)
+
+        pdf_bytes = self.noc_pdf_service.generate_pdf(
+            reference_no=reference_no,
+            borrower_name=str(user.get("name") or "Borrower"),
+            loan_id=str(loan["_id"]),
+            loan_type=str(loan.get("loan_type") or ""),
+            loan_amount=loan_amount,
+            closed_at=loan.get("closed_at"),
+            manager_name=manager_name,
+            generated_at=now,
+        )
+
+        await self.loan_repo.collection.update_one(
+            {"_id": ObjectId(loan_id)},
+            {"$set": {"noc_generated_at": now, "noc_reference_no": reference_no}},
+        )
+
+        return pdf_bytes, f"Monify_NOC_{loan_id}.pdf"
 
 
 

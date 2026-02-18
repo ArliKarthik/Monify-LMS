@@ -1,4 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from fastapi.responses import StreamingResponse
+from io import BytesIO
 from bson import ObjectId
 
 from app.auth.dependencies import get_current_user, AuthContext
@@ -314,3 +316,49 @@ async def decide_escalated_loan(
         )
 
     return {"message": "Admin decision applied to escalated loan"}
+
+
+@router.get("/loans/{loan_id}/noc")
+async def get_loan_noc(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    try:
+        return await service.get_loan_noc(loan_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+
+@router.get("/loans/{loan_id}/noc/download")
+async def download_loan_noc(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    try:
+        pdf_bytes, file_name = await service.download_loan_noc(loan_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    return StreamingResponse(
+        BytesIO(pdf_bytes),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{file_name}"'},
+    )
