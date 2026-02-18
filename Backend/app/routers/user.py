@@ -5,6 +5,7 @@ from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
 from app.services.user_service import UserService
 from app.schemas.user_kyc import UserKYCRequest, UserProfileUpdate
+from app.schemas.kyc_edit_request import KycEditRequest
 from app.schemas.user_pin import DigiPinRequest
 from app.db.mongodb import db
 
@@ -106,6 +107,28 @@ async def update_my_profile(
         )
 
     return {"message": "Profile updated successfully"}
+
+
+# =========================
+# REQUEST KYC EDIT (USER)
+# =========================
+@router.post("/me/kyc-edit-request", status_code=200)
+async def request_kyc_edit(
+    payload: KycEditRequest,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    try:
+        await service.request_kyc_edit(auth.user_id, payload.reason)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    return {"message": "KYC edit request submitted"}
 
 
 # =========================

@@ -20,6 +20,9 @@ type BankUserRow = {
   is_minor?: boolean;
   aadhaar?: string;
   deletion_requested?: boolean;
+  kyc_edit_requested?: boolean;
+  kyc_edit_request_reason?: string;
+  kyc_edit_requested_at?: string;
   created_at?: string;
 };
 
@@ -40,6 +43,11 @@ type UserDetails = {
     city?: string;
     state?: string;
     pincode?: string;
+  };
+  kyc_edit_request?: {
+    requested?: boolean;
+    reason?: string;
+    requested_at?: string;
   };
   account_number?: string;
   ifsc_code?: string;
@@ -72,6 +80,11 @@ type KYCDetails = {
     ifsc_code?: string;
     generated_at?: string;
     state?: string;
+  };
+  kyc_edit_request?: {
+    requested?: boolean;
+    reason?: string;
+    requested_at?: string;
   };
   kyc?: {
     aadhaar?: string;
@@ -632,6 +645,21 @@ const BankManagerDashboard = () => {
     }
   };
 
+  const clearKycEditRequest = async () => {
+    if (!selectedUserId) return;
+    try {
+      setModalLoading(true);
+      await BankManagerService.clearKycEditRequest(selectedUserId);
+      await fetchUsers();
+      await openDetails(selectedUserId);
+      toast.push({ type: "success", message: "KYC edit request cleared" });
+    } catch (err: any) {
+      toast.push({ type: "error", message: err?.response?.data?.detail || "Failed to clear KYC edit request" });
+    } finally {
+      setModalLoading(false);
+    }
+  };
+
   const saveDraft = async () => {
     if (!selectedUserId || !kycDraft) return;
     const result = validateDraft(kycDraft);
@@ -722,7 +750,7 @@ const BankManagerDashboard = () => {
     currentApprovalStatus === "PENDING" && currentKycStatus === "COMPLETED";
   const canDeleteUser = currentApprovalStatus !== "DELETED";
   const hasEscalatedRequest = !!selectedRow?.deletion_requested;
-  const canEditKycDraft = true;
+  const canEditKycDraft = !!kycDetails?.kyc_edit_request?.requested;
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -884,7 +912,11 @@ const BankManagerDashboard = () => {
                         <button
                           type="button"
                           onClick={() => openDetails(row.user_id)}
-                          className="font-semibold text-green-700 hover:text-green-800"
+                          className={
+                            row.kyc_edit_requested
+                              ? "font-semibold text-red-600 hover:text-red-700"
+                              : "font-semibold text-green-700 hover:text-green-800"
+                          }
                         >
                           Review
                         </button>
@@ -1207,6 +1239,20 @@ const BankManagerDashboard = () => {
                   <p className="text-sm font-semibold text-gray-800">KYC Details</p>
                   {kycDetails ? (
                     <div className="mt-3 space-y-4">
+                      {kycDetails.kyc_edit_request?.requested && (
+                        <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900">
+                          <p className="font-semibold">KYC Edit Request</p>
+                          <div className="mt-1 space-y-1">
+                            <p>
+                              Requested at:{" "}
+                              {kycDetails.kyc_edit_request.requested_at
+                                ? formatDate(kycDetails.kyc_edit_request.requested_at)
+                                : "-"}
+                            </p>
+                            <p>Reason: {kycDetails.kyc_edit_request.reason || "-"}</p>
+                          </div>
+                        </div>
+                      )}
                       <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                         <div>
                           <label className="text-xs text-gray-500">Aadhaar</label>
@@ -1396,6 +1442,16 @@ const BankManagerDashboard = () => {
                         >
                           Discard Changes
                         </button>
+                        {kycDetails?.kyc_edit_request?.requested && (
+                          <button
+                            type="button"
+                            onClick={clearKycEditRequest}
+                            className="rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                            disabled={modalLoading}
+                          >
+                            Clear Edit Request
+                          </button>
+                        )}
                         {draftDirty && (
                           <span className="text-xs text-amber-700">Unsaved changes</span>
                         )}
