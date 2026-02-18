@@ -753,14 +753,17 @@ const BankManagerDashboard = () => {
   const canEditKycDraft = !!kycDetails?.kyc_edit_request?.requested;
 
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
       <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
-        <div className="mb-4 flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-gray-900">Users</h1>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">Users</h1>
+            <p className="text-sm text-slate-500">Review KYC, approvals, and requests</p>
+          </div>
           <button
             type="button"
             onClick={handleRefresh}
-            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50"
+            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
             disabled={refreshing || modalLoading}
           >
             {refreshing ? "Refreshing..." : "Refresh"}
@@ -768,51 +771,51 @@ const BankManagerDashboard = () => {
         </div>
 
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-gray-500">Total Users</p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">{stats.total}</p>
+                <p className="text-sm text-slate-500">Total Users</p>
+                <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.total}</p>
               </div>
-              <div className="rounded-xl bg-blue-100 p-3 text-blue-600">U</div>
+              <div className="rounded-2xl bg-blue-100 p-3 text-blue-700 shadow-inner">U</div>
             </div>
           </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-gray-500">Pending Users</p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">{stats.pending}</p>
+                <p className="text-sm text-slate-500">Pending Users</p>
+                <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.pending}</p>
               </div>
-              <div className="rounded-xl bg-yellow-100 p-3 text-yellow-700">P</div>
+              <div className="rounded-2xl bg-amber-100 p-3 text-amber-700 shadow-inner">P</div>
             </div>
           </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-gray-500">Approved Users</p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">{stats.approved}</p>
+                  <p className="text-sm text-slate-500">Approved Users</p>
+                  <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.approved}</p>
               </div>
-              <div className="rounded-xl bg-green-100 p-3 text-green-700">A</div>
+                <div className="rounded-2xl bg-emerald-100 p-3 text-emerald-700 shadow-inner">A</div>
             </div>
           </div>
-          <div className="rounded-xl border border-gray-200 bg-white p-5">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm text-gray-500">Escalated Requests</p>
-                <p className="mt-2 text-3xl font-bold text-gray-900">{stats.escalatedRequests}</p>
+                  <p className="text-sm text-slate-500">Escalated Requests</p>
+                  <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.escalatedRequests}</p>
               </div>
-              <div className="rounded-xl bg-red-100 p-3 text-red-700">D</div>
+                <div className="rounded-2xl bg-rose-100 p-3 text-rose-700 shadow-inner">E</div>
             </div>
           </div>
         </div>
 
-        <div className="mb-3 rounded-lg border bg-white p-4">
+          <div className="mb-4 rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-sm backdrop-blur">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, phone, user id"
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm lg:col-span-2"
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 lg:col-span-2"
             />
 
             <select
@@ -823,7 +826,7 @@ const BankManagerDashboard = () => {
                   approval_status: e.target.value as FilterState["approval_status"],
                 }))
               }
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
             >
               <option value="ALL">Approval: All</option>
               <option value="PENDING">Approval: Pending</option>
@@ -840,7 +843,7 @@ const BankManagerDashboard = () => {
                   kyc_status: e.target.value as FilterState["kyc_status"],
                 }))
               }
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
             >
               <option value="ALL">KYC: All</option>
               <option value="PENDING">KYC: Pending</option>
@@ -855,7 +858,7 @@ const BankManagerDashboard = () => {
                   deletion_requested: e.target.value as FilterState["deletion_requested"],
                 }))
               }
-              className="rounded-md border border-gray-300 px-3 py-2 text-sm"
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
             >
               <option value="ALL">Escalated Req: All</option>
               <option value="YES">Escalated Req: Yes</option>
@@ -872,25 +875,25 @@ const BankManagerDashboard = () => {
           ) : filteredRows.length === 0 ? (
             <div className="p-6 text-sm text-gray-500">No users found.</div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200 text-sm">
-                <thead className="bg-green-100">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-gradient-to-r from-emerald-50 to-blue-50">
                   <tr>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">User</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">KYC</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Approval</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Escalated Req</th>
-                    <th className="px-4 py-3 text-left font-semibold text-gray-700">Created</th>
-                    <th className="px-4 py-3 text-right font-semibold text-gray-700">Actions</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">User</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">KYC</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Approval</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Escalated</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Created</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 bg-white">
+                <tbody className="divide-y divide-slate-100 bg-white">
                   {displayed.map((row) => (
-                    <tr key={row.user_id}>
+                    <tr key={row.user_id} className="transition hover:bg-slate-50/70">
                       <td className="px-4 py-3">
-                        <p className="font-medium text-gray-900">{row.name || "-"}</p>
-                        <p className="text-xs text-gray-500">{row.user_id}</p>
-                        <p className="text-xs text-gray-500">{row.phone || "-"}</p>
+                        <p className="font-medium text-slate-900">{row.name || "-"}</p>
+                        <p className="text-xs text-slate-500">{row.user_id}</p>
+                        <p className="text-xs text-slate-500">{row.phone || "-"}</p>
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${kycBadgeClass(row.kyc_status)}`}>
