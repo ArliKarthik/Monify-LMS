@@ -51,7 +51,16 @@ class AdminService:
             "created_at": datetime.utcnow()
         }
 
-        await self.manager_repo.create(manager_doc)
+        result = await self.manager_repo.create(manager_doc)
+        
+        return {
+            "manager_id": payload.manager_id,
+            "name": payload.name,
+            "phone": payload.phone,
+            "role": payload.role,
+            "status": "ACTIVE",
+            "created_at": manager_doc["created_at"].isoformat()
+        }
 
     async def list_managers(self, status: str | None = None):
         query = {}

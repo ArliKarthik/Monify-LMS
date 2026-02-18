@@ -39,12 +39,8 @@ const ManagerPage = () => {
   // ====================================
   const handleRegister = async (payload: CreateManagerPayload) => {
     try {
-      const res = await apiClient.post(
-        "http://localhost:8080/admin/managers",
-        payload
-      );
-
-      setManagers(prev => [...prev, res.data]);
+      const newManager = await AdminService.createManager(payload);
+      setManagers(prev => [...prev, newManager]);
       setShowRegister(false);
     } catch (error) {
       console.error("Manager registration failed", error);

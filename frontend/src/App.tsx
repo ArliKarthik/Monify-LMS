@@ -7,7 +7,6 @@ import ErrorBoundary from "./components/common/ErrorBoundary";
 import { ToastProvider } from "./context/ToastContext";
 import { GlobalLoaderProvider, useGlobalLoader } from "./stores/globalLoaderStore";
 import { setupGlobalLoaderInterceptors } from "./services/globalLoaderInterceptor";
-import GlobalTopLoader from "./components/loaders/GlobalTopLoader";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import { AuthService } from "./services/auth.service";
 import LoanManagerLayout from "./layouts/LoanManagerLayout";
@@ -87,7 +86,6 @@ const AppContent = () => {
 
   return (
     <>
-      <GlobalTopLoader />
       <BrowserRouter>
         <Routes>
           {/* Root */}
