@@ -180,7 +180,6 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
                 🆔 Aadhaar Number
-                <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"

@@ -173,19 +173,17 @@ const UserProfile = () => {
     () => new Set(documents.map((d) => String(d.doc_type || "").toUpperCase())),
     [documents]
   );
-  const missingMandatoryDocs = useMemo(
-    () => ["AADHAAR", "PAN"].filter((d) => !uploadedDocTypes.has(d)),
-    [uploadedDocTypes]
-  );
-  const hasMandatoryDocs = missingMandatoryDocs.length === 0;
+  const hasMandatoryDocs = useMemo(() => {
+    const requiredAnyOf = ["AADHAAR", "PAN", "DRIVING_LICENCE"];
+    return requiredAnyOf.some((d) => uploadedDocTypes.has(d));
+  }, [uploadedDocTypes]);
   const selectedDocAlreadyUploaded = uploadedDocTypes.has(docType);
 
   useEffect(() => {
     if (!canUploadKycDocs) return;
-    if (missingMandatoryDocs.length > 0) {
-      setDocType(missingMandatoryDocs[0] as IdentityDocType);
-    }
-  }, [canUploadKycDocs, missingMandatoryDocs]);
+    // default to Aadhaar (or first choice); user can upload any one identity doc now.
+    setDocType((prev) => prev || ("AADHAAR" as IdentityDocType));
+  }, [canUploadKycDocs]);
 
   const handleSave = async () => {
     if (!user) {
@@ -212,7 +210,7 @@ const UserProfile = () => {
       if (!hasMandatoryDocs) {
         toast.push({
           type: "error",
-          message: `Upload mandatory documents before KYC submission: ${missingMandatoryDocs.join(", ")}.`,
+          message: "Upload at least one identity document (AADHAAR / PAN / DRIVING_LICENCE) before KYC submission.",
         });
         return;
       }
@@ -734,9 +732,9 @@ const UserProfile = () => {
 
         {canUploadKycDocs && (
           <div className="space-y-3 mb-5">
-            {missingMandatoryDocs.length > 0 && (
+            {!hasMandatoryDocs && (
               <div className="rounded border border-blue-200 bg-blue-50 p-2 text-sm text-blue-800">
-                Mandatory documents pending: <strong>{missingMandatoryDocs.join(", ")}</strong>
+                Mandatory documents pending: <strong>Upload any one of AADHAAR / PAN / DRIVING_LICENCE</strong>
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -796,12 +794,12 @@ const UserProfile = () => {
             </div>
             {selectedDocAlreadyUploaded && (
               <div className="text-sm text-amber-700">
-                {docType} is already uploaded. Select another type (for KYC, both AADHAAR and PAN are required).
+                {docType} is already uploaded. Select another type.
               </div>
             )}
             {docError && <div className="text-sm text-red-600">{docError}</div>}
             <div className="text-xs text-gray-500">
-              Allowed: PDF, DOC, DOCX, JPG, JPEG, PNG (max 10MB). Mandatory before KYC submit: AADHAAR and PAN.
+              Allowed: PDF, DOC, DOCX, JPG, JPEG, PNG (max 10MB). Mandatory before KYC submit: upload any one identity document.
             </div>
           </div>
         )}

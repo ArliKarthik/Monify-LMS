@@ -430,11 +430,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                     <th className="px-3 py-2 text-left">Loan ID</th>
                     <th className="px-3 py-2 text-left">Type</th>
                     <th className="px-3 py-2 text-left">Amount</th>
-                    <th className="px-3 py-2 text-left">Tenure</th>
                     <th className="px-3 py-2 text-left">Status</th>
-                    <th className="px-3 py-2 text-left">Decision</th>
-                    <th className="px-3 py-2 text-left">Process</th>
-                    <th className="px-3 py-2 text-left">Interest Rate</th>
                     <th className="px-3 py-2 text-left">Applied At</th>
                     <th className="px-3 py-2 text-left">Action</th>
                   </tr>
@@ -447,7 +443,6 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                       <td className="px-3 py-2">
                         {loan.loan_amount ? `Rs. ${Number(loan.loan_amount).toLocaleString("en-IN")}` : "-"}
                       </td>
-                      <td className="px-3 py-2">{loan.tenure_months ? `${loan.tenure_months} months` : "-"}</td>
                       <td className="px-3 py-2">
                         <span
                           className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
@@ -462,13 +457,6 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                         >
                           {loan.status || "-"}
                         </span>
-                      </td>
-                      <td className="px-3 py-2">{loan.system_decision || "-"}</td>
-                      <td className="px-3 py-2">
-                        <LoanProgressBar status={loan.status} systemDecision={loan.system_decision} />
-                      </td>
-                      <td className="px-3 py-2">
-                        {loan.interest_rate ? `${Number(loan.interest_rate).toFixed(2)}%` : "-"}
                       </td>
                       <td className="px-3 py-2">
                         {loan.applied_at ? new Date(loan.applied_at).toLocaleDateString("en-IN") : "-"}
