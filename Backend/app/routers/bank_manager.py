@@ -282,6 +282,34 @@ async def decide_user(
 
 
 # ======================================================
+# CLEAR KYC EDIT REQUEST
+# ======================================================
+@router.post("/users/{user_id}/kyc-edit/clear")
+async def clear_kyc_edit_request(
+    user_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.BANK_MANAGER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bank Manager access required"
+        )
+
+    try:
+        await service.clear_kyc_edit_request(
+            manager_id=auth.user_id,
+            user_id=user_id
+        )
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+    return {"message": "KYC edit request cleared"}
+
+
+# ======================================================
 # USER DELETION (DIRECT EXECUTION BY BANK MANAGER)
 # ======================================================
 @router.post("/users/{user_id}/delete")

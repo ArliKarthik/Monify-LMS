@@ -297,6 +297,14 @@ class UserService:
                 user.get("kyc_review_draft_updated_at").isoformat()
                 if user.get("kyc_review_draft_updated_at") else None
             ),
+            "kyc_edit_request": {
+                "requested": bool(user.get("kyc_edit_requested")),
+                "reason": user.get("kyc_edit_request_reason"),
+                "requested_at": (
+                    user.get("kyc_edit_requested_at").isoformat()
+                    if user.get("kyc_edit_requested_at") else None
+                ),
+            },
 
             "kyc": {
                 "aadhaar": self._mask_aadhaar(effective_aadhaar),
@@ -309,6 +317,30 @@ class UserService:
                 "guarantor": effective_guarantor
             } if user.get("kyc_status") == KYCStatus.COMPLETED else None
         }
+
+    # =====================================================
+    # KYC EDIT REQUEST (USER -> BANK MANAGER)
+    # =====================================================
+    async def request_kyc_edit(self, user_id: str, reason: str):
+        user = await self.repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        if not reason or not str(reason).strip():
+            raise ValueError("Reason is required")
+
+        await self.repo.collection.update_one(
+            {"_id": ObjectId(user_id)},
+            {
+                "$set": {
+                    "kyc_edit_requested": True,
+                    "kyc_edit_request_reason": reason.strip(),
+                    "kyc_edit_requested_at": datetime.utcnow(),
+                    "kyc_edit_requested_by": ObjectId(user_id),
+                    "updated_at": datetime.utcnow(),
+                }
+            }
+        )
 
     # =====================================================
     # MASKING HELPERS

@@ -180,5 +180,10 @@ export const BankManagerService = {
     );
     return response.data;
   },
+
+  async clearKycEditRequest(userId: string) {
+    const response = await apiClient.post(`/manager/bank/users/${userId}/kyc-edit/clear`);
+    return response.data;
+  },
  
 }

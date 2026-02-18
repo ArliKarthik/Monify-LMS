@@ -44,6 +44,9 @@ const mapUser = (data: any): User => ({
     isMinor: data.is_minor,
     has_digi_pin: data.has_digi_pin,
     approvedByManagerId: data.approved_by_manager_id,
+    kycEditRequested: data.kyc_edit_request?.requested,
+    kycEditRequestReason: data.kyc_edit_request?.reason,
+    kycEditRequestedAt: data.kyc_edit_request?.requested_at,
 
     aadhaar: data.kyc?.aadhaar,
     pan: data.kyc?.pan,
@@ -108,6 +111,14 @@ export const UserService = {
   // ====================================
   async updateProfile(data: any) {
     const res = await apiClient.put('/users/me/profile-update', data);
+    return res.data;
+  },
+
+  // ====================================
+  // REQUEST KYC EDIT
+  // ====================================
+  async requestKycEdit(reason: string) {
+    const res = await apiClient.post('/users/me/kyc-edit-request', { reason });
     return res.data;
   },
 

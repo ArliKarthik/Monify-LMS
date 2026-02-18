@@ -109,6 +109,9 @@ const UserProfile = () => {
   const [form, setForm] = useState<ProfileForm>(emptyForm);
   const [stateDropdownOpen, setStateDropdownOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [editRequestOpen, setEditRequestOpen] = useState(false);
+  const [editRequestReason, setEditRequestReason] = useState("");
+  const [editRequestSubmitting, setEditRequestSubmitting] = useState(false);
   const [documents, setDocuments] = useState<IdentityDocument[]>([]);
   const [docType, setDocType] = useState<IdentityDocType>("AADHAAR");
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -346,6 +349,38 @@ const UserProfile = () => {
       {isLocked && (
         <div className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">
           Your account is approved and your profile is now locked. To request changes, contact your Bank Manager using the Contact button.
+        </div>
+      )}
+      {isLocked && (
+        <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-medium">Need a profile/KYC edit?</p>
+              {user.kycEditRequested ? (
+                <p className="text-sm text-blue-900">
+                  Edit request submitted.
+                  {user.kycEditRequestedAt ? ` (${new Date(user.kycEditRequestedAt).toLocaleString("en-IN")})` : ""}
+                </p>
+              ) : (
+                <p className="text-sm text-blue-900">Send a request to your Bank Manager.</p>
+              )}
+              {user.kycEditRequested && user.kycEditRequestReason && (
+                <p className="text-sm text-blue-900">Reason: {user.kycEditRequestReason}</p>
+              )}
+            </div>
+            {!user.kycEditRequested && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditRequestReason("");
+                  setEditRequestOpen(true);
+                }}
+                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Request KYC Edit
+              </button>
+            )}
+          </div>
         </div>
       )}
       {user.kycStatus !== "COMPLETED" && (
@@ -915,6 +950,69 @@ const UserProfile = () => {
           await handleSave();
         }}
       />
+
+      {editRequestOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-lg bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b px-4 py-3">
+              <h3 className="text-sm font-semibold text-gray-900">Request KYC Edit</h3>
+              <button
+                type="button"
+                onClick={() => setEditRequestOpen(false)}
+                className="rounded-md px-2 py-1 text-gray-500 hover:bg-gray-100"
+              >
+                x
+              </button>
+            </div>
+            <div className="p-4">
+              <label className="text-sm font-medium text-gray-700">Reason (required)</label>
+              <textarea
+                value={editRequestReason}
+                onChange={(e) => setEditRequestReason(e.target.value)}
+                className="mt-2 w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+                rows={4}
+                placeholder="Explain what needs to be corrected in your KYC details."
+              />
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!editRequestReason.trim()) {
+                      toast.push({ type: "error", message: "Reason is required" });
+                      return;
+                    }
+                    try {
+                      setEditRequestSubmitting(true);
+                      await UserService.requestKycEdit(editRequestReason.trim());
+                      const updated = await UserService.getMyFullDetails();
+                      setUser(updated);
+                      applyUserToForm(updated);
+                      setEditRequestOpen(false);
+                      toast.push({ type: "success", message: "Edit request submitted" });
+                    } catch (e: any) {
+                      toast.push({ type: "error", message: e?.response?.data?.detail || "Failed to submit request" });
+                    } finally {
+                      setEditRequestSubmitting(false);
+                    }
+                  }}
+                  className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                  disabled={editRequestSubmitting}
+                >
+                  {editRequestSubmitting ? "Submitting..." : "Submit Request"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditRequestOpen(false)}
+                  className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700"
+                  disabled={editRequestSubmitting}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <ContactBankManager enabled={Boolean(user.approvedByManagerId)} />
     </div>

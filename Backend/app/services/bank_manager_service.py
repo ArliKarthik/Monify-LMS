@@ -187,6 +187,12 @@ class BankManagerService:
                 "is_minor": user.get("is_minor", False),
                 "aadhaar": user.get("aadhaar"),
                 "deletion_requested": user.get("deletion_requested", False),
+                "kyc_edit_requested": user.get("kyc_edit_requested", False),
+                "kyc_edit_request_reason": user.get("kyc_edit_request_reason"),
+                "kyc_edit_requested_at": (
+                    user.get("kyc_edit_requested_at").isoformat()
+                    if user.get("kyc_edit_requested_at") else None
+                ),
                 "created_at": user.get("created_at").isoformat()
                 if user.get("created_at") else None
             })
@@ -214,14 +220,22 @@ class BankManagerService:
             "pan": user.get("pan"),
             "dob": user.get("dob").isoformat() if user.get("dob") else None,
             "gender": user.get("gender"),
-            "occupation": user.get("occupation"),
-            "address": user.get("address"),
-            "account_number": account.get("account_number") if account else None,
-            "ifsc_code": account.get("ifsc_code") if account else None,
-            "created_at": user.get("created_at").isoformat(),
-            "updated_at": user.get("updated_at").isoformat()
-            if user.get("updated_at") else None
-        }
+          "occupation": user.get("occupation"),
+          "address": user.get("address"),
+          "account_number": account.get("account_number") if account else None,
+          "ifsc_code": account.get("ifsc_code") if account else None,
+          "kyc_edit_request": {
+              "requested": bool(user.get("kyc_edit_requested")),
+              "reason": user.get("kyc_edit_request_reason"),
+              "requested_at": (
+                  user.get("kyc_edit_requested_at").isoformat()
+                  if user.get("kyc_edit_requested_at") else None
+              ),
+          },
+          "created_at": user.get("created_at").isoformat(),
+          "updated_at": user.get("updated_at").isoformat()
+          if user.get("updated_at") else None
+          }
 
     # ========================
     # USER KYC DETAILS
@@ -250,12 +264,20 @@ class BankManagerService:
                 "address": user.get("address")
             },
             "kyc_draft": user.get("kyc_review_draft"),
-            "pending_account": user.get("pending_account"),
-            "approval_status": user.get("approval_status"),
-            "approved_by_manager_id": (
-                str(user.get("approved_by_manager_id"))
-                if user.get("approved_by_manager_id") else None
-            ),
+          "pending_account": user.get("pending_account"),
+          "kyc_edit_request": {
+              "requested": bool(user.get("kyc_edit_requested")),
+              "reason": user.get("kyc_edit_request_reason"),
+              "requested_at": (
+                  user.get("kyc_edit_requested_at").isoformat()
+                  if user.get("kyc_edit_requested_at") else None
+              ),
+          },
+          "approval_status": user.get("approval_status"),
+          "approved_by_manager_id": (
+              str(user.get("approved_by_manager_id"))
+              if user.get("approved_by_manager_id") else None
+          ),
             "created_at": user.get("created_at").isoformat()
         }
 
@@ -270,6 +292,8 @@ class BankManagerService:
         approval_status = user.get("approval_status")
         if approval_status not in (UserApprovalStatus.PENDING, UserApprovalStatus.APPROVED):
             raise ValueError("User is not editable in the current state")
+        if not user.get("kyc_edit_requested"):
+            raise ValueError("User has not requested KYC edit")
 
         draft_payload = dict(draft)
         dob = draft_payload.get("dob")
@@ -334,6 +358,31 @@ class BankManagerService:
             "timestamp": datetime.utcnow()
         })
         return {"mode": "KYC_UPDATED"}
+
+    # ========================
+    # CLEAR KYC EDIT REQUEST
+    # ========================
+    async def clear_kyc_edit_request(self, manager_id: str, user_id: str):
+        user = await self.user_repo.find_by_id(user_id)
+        if not user:
+            raise ValueError("User not found")
+
+        await self.user_repo.collection.update_one(
+            {"_id": user["_id"]},
+            {
+                "$unset": {
+                    "kyc_edit_requested": "",
+                    "kyc_edit_request_reason": "",
+                    "kyc_edit_requested_at": "",
+                    "kyc_edit_requested_by": ""
+                },
+                "$set": {
+                    "kyc_edit_cleared_by": manager_id,
+                    "kyc_edit_cleared_at": datetime.utcnow(),
+                    "updated_at": datetime.utcnow()
+                }
+            }
+        )
 
     async def generate_account_details(self, manager_id: str, user_id: str):
         user = await self.user_repo.find_by_id(user_id)
