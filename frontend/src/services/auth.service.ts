@@ -15,7 +15,8 @@ export interface AuthResponse {
 }
 
 export interface RegisterUserData {
-  name: string;
+  first_name: string;
+  last_name: string;
   phone: string;
   password: string;
   aadhaar: string;

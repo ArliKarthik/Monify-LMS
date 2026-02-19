@@ -24,7 +24,8 @@ const Register = ({
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [aadhaar, setAadhaar] = useState("");
   const [password, setPassword] = useState("");
@@ -34,6 +35,14 @@ const Register = ({
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const toTitleCase = (value: string) =>
+    value
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(" ");
 
   if (!isOpen) return null;
 
@@ -46,9 +55,22 @@ const Register = ({
     setError("");
 
     // ---------- Validation ----------
-    const trimmedName = name.trim();
-    if (trimmedName.length < 5 || trimmedName.length > 20) {
-      setError("Name must be between 5 and 20 characters");
+    const trimmedFirstName = firstName.trim();
+    const trimmedLastName = lastName.trim();
+    if (trimmedFirstName.length < 2 || trimmedFirstName.length > 20) {
+      setError("First name must be between 2 and 20 characters");
+      return;
+    }
+    if (trimmedLastName.length < 2 || trimmedLastName.length > 20) {
+      setError("Last name must be between 2 and 20 characters");
+      return;
+    }
+    if (!/^[A-Z][a-z]*(?: [A-Z][a-z]*)*$/.test(trimmedFirstName)) {
+      setError("First name must contain letters only and each word must start with a capital letter");
+      return;
+    }
+    if (!/^[A-Z][a-z]*(?: [A-Z][a-z]*)*$/.test(trimmedLastName)) {
+      setError("Last name must contain letters only and each word must start with a capital letter");
       return;
     }
 
@@ -77,7 +99,8 @@ const Register = ({
     try {
       const aadhaarRaw = aadhaarDigits(aadhaar);
       await AuthService.registerUser({
-        name: trimmedName,
+        first_name: toTitleCase(trimmedFirstName),
+        last_name: toTitleCase(trimmedLastName),
         phone,
         aadhaar: aadhaarRaw,
         password,
@@ -85,9 +108,10 @@ const Register = ({
       localStorage.setItem("last_user_aadhaar", aadhaarRaw);
       toast.push({ type: 'success', message: 'Registration successful! Please login.' });
       navigate("/login");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Registration error:", err);
-      setError(err.response?.data?.detail || "Registration failed");
+      const maybe = err as { response?: { data?: { detail?: string } } };
+      setError(maybe?.response?.data?.detail || "Registration failed");
     } finally {
       setIsLoading(false);
     }
@@ -145,22 +169,46 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
             className="space-y-4"
             autoComplete="off"
           >
-            {/* Name */}
-            <div>
-              <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
-                Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter your full name"
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
-                minLength={5}
-                maxLength={20}
-                autoComplete="off"
-                required
-              />
+            {/* First + Last Name */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
+                  First Name
+                </label>
+                <input
+                  type="text"
+                  value={firstName}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/[^A-Za-z ]/g, "");
+                    setFirstName(toTitleCase(cleaned).slice(0, 20));
+                  }}
+                  placeholder="Enter first name"
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  minLength={2}
+                  maxLength={20}
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <div>
+                <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
+                  Last Name
+                </label>
+                <input
+                  type="text"
+                  value={lastName}
+                  onChange={(e) => {
+                    const cleaned = e.target.value.replace(/[^A-Za-z ]/g, "");
+                    setLastName(toTitleCase(cleaned).slice(0, 20));
+                  }}
+                  placeholder="Enter last name"
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  minLength={2}
+                  maxLength={20}
+                  autoComplete="off"
+                  required
+                />
+              </div>
             </div>
 
             {/* Phone */}
