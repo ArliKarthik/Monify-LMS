@@ -30,12 +30,13 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
   const [reason, setReason] = useState("");
   const [monthlyIncome, setMonthlyIncome] = useState("");
   const [monthlyIncomeLocked, setMonthlyIncomeLocked] = useState(false);
-  const [occupation, setOccupation] = useState(user.occupation || "");
+  const [occupation] = useState(user.occupation || "");
   const [pendingEmis, setPendingEmis] = useState("0");
   const [previousLoans, setPreviousLoans] = useState("0");
   const [incomeSlipUrl, setIncomeSlipUrl] = useState("");
   const [incomeSlipFile, setIncomeSlipFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [deletingSlip, setDeletingSlip] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadInfo, setUploadInfo] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
@@ -168,13 +169,16 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
         <input
           type="text"
           value={occupation}
-          onChange={(e) => setOccupation(e.target.value.slice(0, 25))}
           className="w-full border rounded px-3 py-2"
-          placeholder="Enter occupation (example: EMPLOYEE)"
+          placeholder="Fetched from your KYC profile"
           minLength={1}
           maxLength={25}
+          readOnly
           disabled={disabled}
         />
+        <div className="mt-1 text-xs text-gray-500">
+          Occupation is fixed from your KYC profile and cannot be edited here.
+        </div>
       </div>
 
       <div>
@@ -215,7 +219,7 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
           placeholder="https://example.com/payslip.pdf"
           disabled={disabled}
         />
-        <div className="mt-2 flex flex-col md:flex-row gap-2 md:items-center">
+        <div className="mt-2 space-y-2">
           <input
             type="file"
             accept="application/pdf"
@@ -224,12 +228,13 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
               const f = e.target.files?.[0] || null;
               setIncomeSlipFile(f);
             }}
-            disabled={disabled || uploading}
-            className="block w-full md:w-auto text-sm"
+            disabled={disabled || uploading || deletingSlip}
+            className="block w-full text-sm"
           />
-          <button
-            type="button"
-            onClick={async () => {
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
               if (!incomeSlipFile) {
                 setUploadError("Please choose a PDF file first");
                 return;
@@ -264,17 +269,70 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
               } finally {
                 setUploading(false);
               }
-            }}
-            disabled={disabled || uploading || !incomeSlipFile}
-            className="px-4 py-2 border rounded disabled:opacity-50"
-          >
-            {uploading ? "Uploading..." : "Upload PDF"}
-          </button>
-          {incomeSlipUrl ? (
-            <span className="text-xs text-green-700">Uploaded and linked</span>
-          ) : (
-            <span className="text-xs text-gray-500">Upload your local PDF to auto-fill the URL</span>
-          )}
+              }}
+              disabled={disabled || uploading || deletingSlip || !incomeSlipFile}
+              className="px-4 py-2 border rounded disabled:opacity-50 h-11"
+            >
+              {uploading ? "Uploading..." : "Upload PDF"}
+            </button>
+            {incomeSlipUrl && (
+              <>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    setUploadError(null);
+                    const blob = await UploadService.fetchIncomeSlipBlobByUrl(incomeSlipUrl);
+                    const url = URL.createObjectURL(blob);
+                    window.open(url, "_blank", "noopener,noreferrer");
+                    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                  } catch (e: unknown) {
+                    setUploadError(getErrorMessage(e, "Failed to open uploaded payslip"));
+                  }
+                }}
+                className="px-4 py-2 border rounded h-11"
+                disabled={disabled || uploading || deletingSlip}
+              >
+                View Uploaded PDF
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    setUploadError(null);
+                    setUploadInfo(null);
+                    setDeletingSlip(true);
+                    const parsed = new URL(incomeSlipUrl);
+                    const fileName = parsed.pathname.split("/").pop() || "";
+                    if (!fileName) {
+                      setUploadError("Unable to determine uploaded file name for deletion.");
+                      return;
+                    }
+                    await UploadService.deleteIncomeSlip(fileName);
+                    setIncomeSlipUrl("");
+                    setIncomeSlipFile(null);
+                    setMonthlyIncome("");
+                    setMonthlyIncomeLocked(false);
+                    setUploadInfo("Uploaded payslip removed successfully. Please upload again.");
+                  } catch (e: unknown) {
+                    setUploadError(getErrorMessage(e, "Failed to delete uploaded payslip"));
+                  } finally {
+                    setDeletingSlip(false);
+                  }
+                }}
+                className="px-4 py-2 border border-red-300 text-red-700 rounded disabled:opacity-50 h-11"
+                disabled={disabled || uploading || deletingSlip}
+              >
+                {deletingSlip ? "Deleting..." : "Delete Uploaded PDF"}
+              </button>
+              </>
+            )}
+            {incomeSlipUrl ? (
+              <span className="text-xs text-green-700">Uploaded and linked</span>
+            ) : (
+              <span className="text-xs text-gray-500">Upload your local PDF to auto-fill the URL</span>
+            )}
+          </div>
         </div>
         {uploadError && <div className="text-sm text-red-600 mt-1">{uploadError}</div>}
         {uploadInfo && <div className="text-sm text-blue-700 mt-1">{uploadInfo}</div>}

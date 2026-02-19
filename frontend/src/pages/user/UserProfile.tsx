@@ -10,6 +10,25 @@ import type { IdentityDocType, IdentityDocument } from "../../services/document.
 import ContactBankManager from "../../components/user/ContactBankManager";
 
 const relations = ["Father", "Mother", "Spouse", "Brother", "Sister", "Other"];
+const occupationOptions = [
+  "Employee",
+  "Government Job",
+  "Private Job",
+  "IT",
+  "Business Owner",
+  "Self Employed",
+  "Professional",
+  "Doctor",
+  "Engineer",
+  "Teacher",
+  "Lawyer",
+  "Nurse",
+  "Farmer",
+  "Student",
+  "Freelancer",
+  "Retired",
+  "Homemaker",
+] as const;
 
 const indianStates = [
   "Andhra Pradesh",
@@ -102,6 +121,11 @@ const valueOrDash = (value?: string) => {
   return value;
 };
 
+const getErrorMessage = (error: unknown, fallback: string) => {
+  const maybe = error as { response?: { data?: { detail?: string } } };
+  return maybe?.response?.data?.detail || fallback;
+};
+
 const UserProfile = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -116,13 +140,19 @@ const UserProfile = () => {
   const [docType, setDocType] = useState<IdentityDocType>("AADHAAR");
   const [docFile, setDocFile] = useState<File | null>(null);
   const [docUploading, setDocUploading] = useState(false);
+  const [docDeletingId, setDocDeletingId] = useState<string | null>(null);
   const [docError, setDocError] = useState<string | null>(null);
   const [kycAcceptanceChecked, setKycAcceptanceChecked] = useState(false);
+  const [occupationChoice, setOccupationChoice] = useState<string>("");
 
   const toast = useToast();
 
   const applyUserToForm = (u: User) => {
     const last = localStorage.getItem("last_user_aadhaar") || "";
+    const occ = (u.occupation || "").trim();
+    const isPreset = occupationOptions.some((o) => o.toLowerCase() === occ.toLowerCase());
+
+    setOccupationChoice(occ ? (isPreset ? occupationOptions.find((o) => o.toLowerCase() === occ.toLowerCase()) || "OTHER" : "OTHER") : "");
     setForm({
       aadhaar: last ? formatAadhaar(last) : "",
       pan: u.pan || "",
@@ -171,7 +201,7 @@ const UserProfile = () => {
 
   const isLocked = useMemo(() => user?.accountStatus === "APPROVED", [user]);
   const isFirstKycSubmission = user?.kycStatus !== "COMPLETED";
-  const canUploadKycDocs = !isLocked && isFirstKycSubmission;
+  const canManageKycDocs = !isLocked;
   const uploadedDocTypes = useMemo(
     () => new Set(documents.map((d) => String(d.doc_type || "").toUpperCase())),
     [documents]
@@ -183,10 +213,10 @@ const UserProfile = () => {
   const selectedDocAlreadyUploaded = uploadedDocTypes.has(docType);
 
   useEffect(() => {
-    if (!canUploadKycDocs) return;
+    if (!canManageKycDocs) return;
     // default to Aadhaar (or first choice); user can upload any one identity doc now.
     setDocType((prev) => prev || ("AADHAAR" as IdentityDocType));
-  }, [canUploadKycDocs]);
+  }, [canManageKycDocs]);
 
   const handleSave = async () => {
     if (!user) {
@@ -348,7 +378,7 @@ const UserProfile = () => {
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
       {user.kycStatus !== "COMPLETED" && (
         <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-          Please complete KYC now. Upload real and valid documents. After KYC submission, documents are locked and the process moves forward only after Bank Manager approval.
+          Please complete KYC now. Upload real and valid documents. Documents remain editable until Bank Manager approval.
         </div>
       )}
       {user.kycStatus === "COMPLETED" && user.accountStatus === "PENDING" && (
@@ -472,15 +502,39 @@ const UserProfile = () => {
                 <option value="OTHER">Other</option>
               </select>
             </div>
-            <div>
+            <div className="space-y-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Occupation</label>
-              <input
-                value={form.occupation}
-                onChange={(e) => setForm((prev) => ({ ...prev, occupation: e.target.value }))}
+              <select
+                value={occupationChoice}
+                onChange={(e) => {
+                  const selected = e.target.value;
+                  setOccupationChoice(selected);
+                  if (selected === "OTHER") {
+                    setForm((prev) => ({ ...prev, occupation: "" }));
+                    return;
+                  }
+                  setForm((prev) => ({ ...prev, occupation: selected }));
+                }}
                 className="w-full border rounded-lg px-3 py-2"
-                minLength={2}
-                maxLength={15}
-              />
+              >
+                <option value="">Select occupation</option>
+                {occupationOptions.map((o) => (
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
+                ))}
+                <option value="OTHER">Other</option>
+              </select>
+              {occupationChoice === "OTHER" && (
+                <input
+                  value={form.occupation}
+                  onChange={(e) => setForm((prev) => ({ ...prev, occupation: e.target.value.slice(0, 15) }))}
+                  className="w-full border rounded-lg px-3 py-2"
+                  placeholder="Type your occupation"
+                  minLength={2}
+                  maxLength={15}
+                />
+              )}
             </div>
           </div>
         ) : (
@@ -728,9 +782,9 @@ const UserProfile = () => {
       <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Documents</h2>
 
-        {canUploadKycDocs && (
+        {canManageKycDocs && (
           <div className="space-y-3 mb-5">
-            {!hasMandatoryDocs && (
+            {!hasMandatoryDocs && isFirstKycSubmission && (
               <div className="rounded border border-blue-200 bg-blue-50 p-2 text-sm text-blue-800">
                 Mandatory documents pending: <strong>Upload any one of AADHAAR / PAN / DRIVING_LICENCE</strong>
               </div>
@@ -778,8 +832,8 @@ const UserProfile = () => {
                     setDocuments(docs);
                     setDocFile(null);
                     toast.push({ type: "success", message: "Document uploaded" });
-                  } catch (e: any) {
-                    setDocError(e?.response?.data?.detail || "Upload failed");
+                  } catch (e: unknown) {
+                    setDocError(getErrorMessage(e, "Upload failed"));
                   } finally {
                     setDocUploading(false);
                   }
@@ -790,6 +844,22 @@ const UserProfile = () => {
                 {docUploading ? "Uploading..." : "Upload"}
               </button>
             </div>
+            {docFile && (
+              <div className="flex items-center gap-3 text-sm">
+                <span className="text-gray-700 truncate max-w-[70%]">{docFile.name}</span>
+                <button
+                  type="button"
+                  className="px-3 py-1 border rounded"
+                  onClick={() => {
+                    const url = URL.createObjectURL(docFile);
+                    window.open(url, "_blank", "noopener,noreferrer");
+                    window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                  }}
+                >
+                  View Before Upload
+                </button>
+              </div>
+            )}
             {selectedDocAlreadyUploaded && (
               <div className="text-sm text-amber-700">
                 {docType} is already uploaded. Select another type.
@@ -801,9 +871,9 @@ const UserProfile = () => {
             </div>
           </div>
         )}
-        {!canUploadKycDocs && (
+        {!canManageKycDocs && (
           <div className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            Documents are locked after KYC submission and cannot be edited.
+            Documents are locked after Bank Manager approval and cannot be edited.
           </div>
         )}
 
@@ -829,18 +899,43 @@ const UserProfile = () => {
                       {d.uploaded_at ? new Date(d.uploaded_at).toLocaleString("en-IN") : "-"}
                     </td>
                     <td className="px-3 py-2">
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const blob = await DocumentService.fetchDocumentBlob(d.document_id);
-                          const url = URL.createObjectURL(blob);
-                          window.open(url, "_blank", "noopener,noreferrer");
-                          window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
-                        }}
-                        className="px-3 py-1 border rounded"
-                      >
-                        View
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const blob = await DocumentService.fetchDocumentBlob(d.document_id);
+                            const url = URL.createObjectURL(blob);
+                            window.open(url, "_blank", "noopener,noreferrer");
+                            window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                          }}
+                          className="px-3 py-1 border rounded"
+                        >
+                          View
+                        </button>
+                        {canManageKycDocs && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                setDocDeletingId(d.document_id);
+                                setDocError(null);
+                                await DocumentService.deleteIdentityDocument(d.document_id);
+                                const docs = await DocumentService.listMyIdentityDocuments();
+                                setDocuments(docs);
+                                toast.push({ type: "success", message: "Document deleted" });
+                              } catch (e: unknown) {
+                                setDocError(getErrorMessage(e, "Failed to delete document"));
+                              } finally {
+                                setDocDeletingId(null);
+                              }
+                            }}
+                            className="px-3 py-1 border border-red-300 text-red-700 rounded disabled:opacity-50"
+                            disabled={docDeletingId === d.document_id || docUploading}
+                          >
+                            {docDeletingId === d.document_id ? "Deleting..." : "Delete"}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -903,7 +998,7 @@ const UserProfile = () => {
           <ul className="text-sm text-gray-700 list-disc pl-5 space-y-1">
             <li>All fields are mandatory for KYC submission.</li>
             <li>Documents upload is mandatory.</li>
-            <li>Documents submitted once cannot be edited.</li>
+            <li>Documents can be edited/deleted until Bank Manager approval.</li>
             <li>Upload real documents only.</li>
             <li>Process moves forward after Bank Manager approval.</li>
           </ul>
@@ -990,8 +1085,8 @@ const UserProfile = () => {
                       applyUserToForm(updated);
                       setEditRequestOpen(false);
                       toast.push({ type: "success", message: "Edit request submitted" });
-                    } catch (e: any) {
-                      toast.push({ type: "error", message: e?.response?.data?.detail || "Failed to submit request" });
+                    } catch (e: unknown) {
+                      toast.push({ type: "error", message: getErrorMessage(e, "Failed to submit request") });
                     } finally {
                       setEditRequestSubmitting(false);
                     }

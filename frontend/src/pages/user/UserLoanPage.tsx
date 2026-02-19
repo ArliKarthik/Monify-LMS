@@ -21,7 +21,7 @@ const UserLoanPage = () => {
     const loadUser = async () => {
       try {
         setLoading(true);
-        const profile = await UserService.getProfile();
+        const profile = await UserService.getMyFullDetails();
         setUser(profile);
 
         // Redirect if KYC not completed
