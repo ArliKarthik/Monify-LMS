@@ -141,7 +141,10 @@ class LoanManagerService:
         if system_decision:
             query["system_decision"] = system_decision
 
-        cursor = self.loan_app_repo.collection.find(query)
+        cursor = self.loan_app_repo.collection.find(query).sort([
+            ("applied_at", -1),
+            ("_id", -1),
+        ])
 
         result = []
         async for loan in cursor:
@@ -175,10 +178,13 @@ class LoanManagerService:
                 "disbursed_at": loan.get("disbursed_at"),
                 "income_slip_url": loan.get("income_slip_url"),
                 "noc_status": loan.get("noc_status"),
+                "noc_requested_at": loan.get("noc_requested_at"),
                 "noc_approved_at": loan.get("noc_approved_at"),
                 "noc_generated_at": loan.get("noc_generated_at"),
                 "noc_reference_no": loan.get("noc_reference_no"),
                 "noc_approved_by_name": noc_manager_name,
+                "noc_rejected_at": loan.get("noc_rejected_at"),
+                "noc_rejection_reason": loan.get("noc_rejection_reason"),
             })
 
         return result
@@ -576,8 +582,8 @@ class LoanManagerService:
         if loan_app.get("status") != LoanApplicationStatus.CLOSED:
             raise ValueError("NOC can only be approved after loan closure")
 
-        if loan_app.get("noc_status") == "APPROVED":
-            raise ValueError("NOC already approved")
+        if loan_app.get("noc_status") not in ["REQUESTED", "PENDING"]:
+            raise ValueError("NOC approval requires a user-raised request")
 
         now = datetime.utcnow()
         reference_no = loan_app.get("noc_reference_no") or f"NOC-{loan_id[-8:].upper()}"
@@ -590,6 +596,8 @@ class LoanManagerService:
                     "noc_approved_by": ObjectId(manager_id),
                     "noc_approved_at": now,
                     "noc_reference_no": reference_no,
+                    "noc_rejected_at": None,
+                    "noc_rejection_reason": None,
                 }
             }
         )
@@ -605,6 +613,53 @@ class LoanManagerService:
             "message": "NOC approved successfully",
             "noc_reference_no": reference_no,
             "noc_status": "APPROVED",
+        }
+
+    async def reject_noc(self, loan_id: str, manager_id: str, reason: str):
+        loan_app = await self.loan_app_repo.find_by_id(loan_id)
+        if not loan_app:
+            raise ValueError("Loan application not found")
+
+        if loan_app.get("status") != LoanApplicationStatus.CLOSED:
+            raise ValueError("NOC can only be rejected after loan closure")
+
+        if loan_app.get("noc_status") not in ["REQUESTED", "PENDING"]:
+            raise ValueError("NOC rejection requires a user-raised request")
+
+        clean_reason = str(reason or "").strip()
+        if len(clean_reason) < 5:
+            raise ValueError("Rejection reason must be at least 5 characters")
+
+        now = datetime.utcnow()
+        await self.loan_app_repo.collection.update_one(
+            {"_id": ObjectId(loan_id)},
+            {
+                "$set": {
+                    "noc_status": "REJECTED",
+                    "noc_rejected_by": ObjectId(manager_id),
+                    "noc_rejected_at": now,
+                    "noc_rejection_reason": clean_reason,
+                },
+                "$unset": {
+                    "noc_approved_by": "",
+                    "noc_approved_at": "",
+                    "noc_generated_at": "",
+                },
+            },
+        )
+
+        await self._log_audit(
+            actor_id=manager_id,
+            action="NOC_REJECTED",
+            entity_id=loan_id,
+            remarks=clean_reason,
+        )
+
+        return {
+            "message": "NOC rejected successfully",
+            "noc_status": "REJECTED",
+            "rejected_at": now,
+            "rejection_reason": clean_reason,
         }
 
     async def generate_noc_pdf_for_manager(self, loan_id: str):
@@ -684,9 +739,12 @@ class LoanManagerService:
                 if loan.get("finalized_by") else None,
                 "income_slip_url": loan.get("income_slip_url"),
                 "noc_status": loan.get("noc_status"),
+                "noc_requested_at": loan.get("noc_requested_at"),
                 "noc_approved_at": loan.get("noc_approved_at"),
                 "noc_generated_at": loan.get("noc_generated_at"),
                 "noc_reference_no": loan.get("noc_reference_no"),
+                "noc_rejected_at": loan.get("noc_rejected_at"),
+                "noc_rejection_reason": loan.get("noc_rejection_reason"),
             })
 
         return result
@@ -726,6 +784,9 @@ class LoanManagerService:
                 "escalated_at": loan.get("escalated_at"),
                 "income_slip_url": loan.get("income_slip_url"),
                 "noc_status": loan.get("noc_status"),
+                "noc_requested_at": loan.get("noc_requested_at"),
+                "noc_rejected_at": loan.get("noc_rejected_at"),
+                "noc_rejection_reason": loan.get("noc_rejection_reason"),
             })
 
         return result
@@ -765,9 +826,12 @@ class LoanManagerService:
                 "finalized_at": loan.get("finalized_at"),
                 "income_slip_url": loan.get("income_slip_url"),
                 "noc_status": loan.get("noc_status"),
+                "noc_requested_at": loan.get("noc_requested_at"),
                 "noc_approved_at": loan.get("noc_approved_at"),
                 "noc_generated_at": loan.get("noc_generated_at"),
                 "noc_reference_no": loan.get("noc_reference_no"),
+                "noc_rejected_at": loan.get("noc_rejected_at"),
+                "noc_rejection_reason": loan.get("noc_rejection_reason"),
             })
 
         return result

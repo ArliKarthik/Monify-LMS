@@ -31,10 +31,14 @@ export type LoanDetailsResponse = {
     phone?: string;
   } | null;
   noc?: {
-    status?: "PENDING" | "APPROVED" | null;
+    status?: "NOT_REQUESTED" | "REQUESTED" | "REJECTED" | "PENDING" | "APPROVED" | null;
+    requested_at?: string | null;
     reference_no?: string | null;
     approved_at?: string | null;
     generated_at?: string | null;
+    rejected_at?: string | null;
+    rejection_reason?: string | null;
+    can_request?: boolean;
     can_download?: boolean;
     approved_by?: {
       id?: string;
@@ -47,10 +51,14 @@ export type LoanDetailsResponse = {
 
 export type LoanNocDetailsResponse = {
   loan_id: string;
-  status: "PENDING" | "APPROVED";
+  status: "NOT_REQUESTED" | "REQUESTED" | "REJECTED" | "PENDING" | "APPROVED";
+  requested_at?: string | null;
   reference_no?: string | null;
   approved_at?: string | null;
   generated_at?: string | null;
+  rejected_at?: string | null;
+  rejection_reason?: string | null;
+  can_request?: boolean;
   can_download: boolean;
   approved_by?: {
     id?: string;
@@ -123,6 +131,24 @@ export const LoanDetailsService = {
         } catch (e2: unknown) {
           if (isNotFound(e2)) {
             return await downloadTry(`/loans/loans/loans/${loanId}/noc/download`);
+          }
+          throw e2;
+        }
+      }
+      throw e;
+    }
+  },
+
+  async requestNoc(loanId: string) {
+    try {
+      return (await apiClient.post(`/loans/${loanId}/noc/request`)).data;
+    } catch (e: unknown) {
+      if (isNotFound(e)) {
+        try {
+          return (await apiClient.post(`/loans/loans/${loanId}/noc/request`)).data;
+        } catch (e2: unknown) {
+          if (isNotFound(e2)) {
+            return (await apiClient.post(`/loans/loans/loans/${loanId}/noc/request`)).data;
           }
           throw e2;
         }

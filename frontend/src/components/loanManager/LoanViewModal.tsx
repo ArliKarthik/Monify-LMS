@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useToast } from "../../context/ToastContext";
 import type { LoanApplicationDTO } from "../../types/loan";
 import { LoanManagerService } from "../../services/loanManager.service";
@@ -34,6 +35,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
   let canEscalate = false;
   let canFinalize = false;
   let canApproveNoc = false;
+  let canRejectNoc = false;
   let actionMessage = "";
 
   if (systemDecision === "AUTO_APPROVED") {
@@ -65,8 +67,9 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
     }
   }
 
-  if (status === "CLOSED" && loan.noc_status !== "APPROVED") {
+  if (status === "CLOSED" && ["REQUESTED", "PENDING"].includes(String(loan.noc_status || ""))) {
     canApproveNoc = true;
+    canRejectNoc = true;
   }
 
   const showAnyActions = context === "dashboard";
@@ -171,6 +174,27 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
     }
   };
 
+  const doRejectNoc = async () => {
+    const cleanReason = reason.trim();
+    if (cleanReason.length < 5) {
+      setActionError("NOC rejection reason must be at least 5 characters");
+      return;
+    }
+    setSubmitting(true);
+    setActionError(null);
+    try {
+      await LoanManagerService.rejectNoc(loan.loan_id, cleanReason);
+      toast.push({ type: 'success', message: 'NOC rejected successfully' });
+      onSaved && onSaved();
+      onClose();
+    } catch (err: any) {
+      console.error(err);
+      setActionError(err?.response?.data?.detail || "Failed to reject NOC");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const viewNoc = async () => {
     setSubmitting(true);
     setActionError(null);
@@ -195,12 +219,18 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
 
   const toast = useToast();
 
-  return (
-    <div className="fixed inset-0 z-[1000] overflow-y-auto">
-      <div className="fixed inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative z-[1001] mx-auto my-4 w-full max-w-2xl px-4">
-        <div className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded bg-white p-5 shadow-lg md:p-6">
-        <h3 className="text-lg font-bold mb-3">Loan Details — {loan.loan_id}</h3>
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true">
+      <div className="absolute inset-0" onClick={onClose} />
+      <div className="relative z-[11001] flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+        <div className="flex items-center justify-between border-b px-5 py-4">
+          <h3 className="text-lg font-bold text-gray-900">Loan Details</h3>
+          <button className="rounded border px-3 py-1.5 hover:bg-gray-50" onClick={onClose}>Close</button>
+        </div>
+        <div className="min-h-0 overflow-y-auto p-5 space-y-4 md:p-6">
+        <div className="text-xs text-gray-500 break-all">{loan.loan_id}</div>
 
         <div className="mb-4 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
           <div><strong>User:</strong> {loan.user_name ?? loan.user_id}</div>
@@ -219,10 +249,19 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           <div><strong>Finalized At:</strong> {loan.finalized_at ?? "-"}</div>
           <div><strong>Disbursed:</strong> {loan.disbursed ? `Yes (${loan.disbursed_at ?? "-"})` : "No"}</div>
           <div><strong>NOC Status:</strong> {loan.noc_status ?? "-"}</div>
+          <div><strong>NOC Requested At:</strong> {(loan as any).noc_requested_at ?? "-"}</div>
           <div><strong>NOC Reference:</strong> {loan.noc_reference_no ?? "-"}</div>
           <div><strong>NOC Approved By:</strong> {loan.noc_approved_by_name ?? "-"}</div>
           <div><strong>NOC Approved At:</strong> {loan.noc_approved_at ?? "-"}</div>
+          <div><strong>NOC Rejected At:</strong> {(loan as any).noc_rejected_at ?? "-"}</div>
+          <div><strong>NOC Rejection Reason:</strong> {(loan as any).noc_rejection_reason ?? "-"}</div>
         </div>
+
+        {["REQUESTED", "PENDING"].includes(String(loan.noc_status || "")) && (
+          <div className="mb-4 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            User has requested NOC. Please approve or reject with a valid reason.
+          </div>
+        )}
 
         {loan.income_slip_url && (
           <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded">
@@ -237,7 +276,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
         )}
 
         <div className="mb-4">
-          <label className="block text-sm font-medium mb-1">Reason (for Reject / Escalate)</label>
+          <label className="block text-sm font-medium mb-1">Reason (for Reject / Escalate / NOC Reject)</label>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} className="w-full border rounded p-2" rows={3} />
           {actionError && <div className="mt-2 text-sm text-red-600">{actionError}</div>}
           {actionMessage && <div className="mt-2 text-sm text-red-600">{actionMessage}</div>}
@@ -254,32 +293,37 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           </div>
         </div>
 
-        <div className="sticky bottom-0 flex justify-end space-x-2 border-t border-gray-200 bg-white pt-3">
-          <button className="px-3 py-1" onClick={onClose}>Close</button>
+        </div>
 
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 px-5 py-4">
           {showAnyActions && (
             <>
               {canApprove && (
-                <button className="bg-green-600 text-white px-3 py-1 rounded" onClick={doApprove} disabled={submitting}>
+                <button className="rounded bg-green-600 px-3 py-1 text-white" onClick={doApprove} disabled={submitting}>
                   {systemDecision === "AUTO_APPROVED" ? "Confirm Auto Approval" : "Approve"}
                 </button>
               )}
               {canReject && (
-                <button className="bg-red-600 text-white px-3 py-1 rounded" onClick={doReject} disabled={submitting}>Reject</button>
+                <button className="rounded bg-red-600 px-3 py-1 text-white" onClick={doReject} disabled={submitting}>Reject</button>
               )}
               {canEscalate && (
-                <button className="bg-yellow-500 text-white px-3 py-1 rounded" onClick={doEscalate} disabled={submitting}>Escalate</button>
+                <button className="rounded bg-yellow-500 px-3 py-1 text-white" onClick={doEscalate} disabled={submitting}>Escalate</button>
               )}
               {canFinalize && (
-                <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting}>Finalize</button>
+                <button className="rounded border border-green-600 bg-white px-3 py-1 text-green-700" onClick={doFinalize} disabled={submitting}>Finalize</button>
               )}
               {canApproveNoc && (
-                <button className="bg-indigo-600 text-white px-3 py-1 rounded" onClick={doApproveNoc} disabled={submitting}>
+                <button className="rounded bg-indigo-600 px-3 py-1 text-white" onClick={doApproveNoc} disabled={submitting}>
                   Approve NOC
                 </button>
               )}
+              {canRejectNoc && (
+                <button className="rounded bg-rose-600 px-3 py-1 text-white" onClick={doRejectNoc} disabled={submitting}>
+                  Reject NOC
+                </button>
+              )}
               {loan.noc_status === "APPROVED" && (
-                <button className="bg-white border border-indigo-600 text-indigo-700 px-3 py-1 rounded" onClick={viewNoc} disabled={submitting}>
+                <button className="rounded border border-indigo-600 bg-white px-3 py-1 text-indigo-700" onClick={viewNoc} disabled={submitting}>
                   View NOC
                 </button>
               )}
@@ -287,10 +331,8 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           )}
 
           {showFinalizeOnlyInEscalated && (
-            <button className="bg-white border border-green-600 text-green-700 px-3 py-1 rounded" onClick={doFinalize} disabled={submitting || !canFinalize}>Finalize</button>
+            <button className="rounded border border-green-600 bg-white px-3 py-1 text-green-700" onClick={doFinalize} disabled={submitting || !canFinalize}>Finalize</button>
           )}
-
-        </div>
         </div>
       </div>
 
@@ -303,7 +345,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
       )}
 
       {nocPreviewUrl && (
-        <div className="fixed inset-0 z-[1200] overflow-y-auto">
+        <div className="fixed inset-0 z-[12000] overflow-y-auto">
           <div
             className="fixed inset-0 bg-black/50"
             onClick={() => {
@@ -311,7 +353,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
               setNocPreviewUrl(null);
             }}
           />
-          <div className="relative z-[1201] mx-auto my-4 w-[95vw] max-w-6xl px-2">
+          <div className="relative z-[12001] mx-auto my-4 w-[95vw] max-w-6xl px-2">
             <div className="flex h-[92vh] flex-col overflow-hidden rounded bg-white shadow-2xl">
               <div className="flex items-center justify-between border-b p-4">
               <h3 className="text-lg font-semibold">NOC Preview</h3>
@@ -333,7 +375,8 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
 

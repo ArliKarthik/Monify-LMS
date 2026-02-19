@@ -36,3 +36,10 @@ class LoanFinalizeRequest(BaseModel):
 # =========================
 class LoanEscalationRequest(BaseModel):
     reason: str = Field(..., min_length=5)
+
+
+# =========================
+# NOC Decision
+# =========================
+class NocRejectRequest(BaseModel):
+    reason: str = Field(..., min_length=5)

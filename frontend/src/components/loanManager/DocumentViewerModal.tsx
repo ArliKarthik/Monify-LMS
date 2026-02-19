@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { TokenManager } from "../../services/api.client";
 
 interface Props {
@@ -77,10 +78,12 @@ const DocumentViewerModal: React.FC<Props> = ({ documentUrl, documentName = "Doc
     };
   }, [documentUrl]);
 
-  return (
-    <div className="fixed inset-0 z-[1300] overflow-y-auto">
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[13000] overflow-y-auto" role="dialog" aria-modal="true">
       <div className="fixed inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative z-[1301] mx-auto my-4 w-[95vw] max-w-6xl px-2">
+      <div className="relative z-[13001] mx-auto my-4 w-[95vw] max-w-6xl px-2">
         <div className="flex h-[92vh] flex-col overflow-hidden rounded bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b p-4 bg-gray-50">
@@ -135,7 +138,8 @@ const DocumentViewerModal: React.FC<Props> = ({ documentUrl, documentName = "Doc
         </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

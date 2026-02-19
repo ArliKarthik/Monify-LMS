@@ -87,8 +87,7 @@ class RepaymentService:
                 "$set": {
                     "status": LoanApplicationStatus.CLOSED,
                     "closed_at": now,
-                    "noc_status": "PENDING",
-                    "noc_requested_at": now
+                    "noc_status": "NOT_REQUESTED"
                 }
             }
         )

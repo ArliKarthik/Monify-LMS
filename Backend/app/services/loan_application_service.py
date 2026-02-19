@@ -273,9 +273,12 @@ class LoanApplicationService:
                 "disbursed_at": loan.get("disbursed_at"),
                 "applied_at": loan.get("applied_at"),
                 "noc_status": loan.get("noc_status"),
+                "noc_requested_at": loan.get("noc_requested_at"),
                 "noc_approved_at": loan.get("noc_approved_at"),
                 "noc_generated_at": loan.get("noc_generated_at"),
                 "noc_reference_no": loan.get("noc_reference_no"),
+                "noc_rejected_at": loan.get("noc_rejected_at"),
+                "noc_rejection_reason": loan.get("noc_rejection_reason"),
             })
  
         return loans
@@ -415,11 +418,18 @@ class LoanApplicationService:
             "penalties_total": 0.0,
             "approved_by": approver,
             "noc": {
-                "status": loan.get("noc_status"),
+                "status": loan.get("noc_status") or "NOT_REQUESTED",
+                "requested_at": loan.get("noc_requested_at"),
                 "reference_no": loan.get("noc_reference_no"),
                 "approved_at": loan.get("noc_approved_at"),
                 "generated_at": loan.get("noc_generated_at"),
+                "rejected_at": loan.get("noc_rejected_at"),
+                "rejection_reason": loan.get("noc_rejection_reason"),
                 "approved_by": noc_approver,
+                "can_request": bool(
+                    loan.get("status") == LoanApplicationStatus.CLOSED
+                    and (loan.get("noc_status") in [None, "NOT_REQUESTED", "REJECTED"])
+                ),
                 "can_download": bool(
                     loan.get("status") == LoanApplicationStatus.CLOSED
                     and loan.get("noc_status") == "APPROVED"
@@ -461,12 +471,60 @@ class LoanApplicationService:
 
         return {
             "loan_id": str(loan["_id"]),
-            "status": loan.get("noc_status") or "PENDING",
+            "status": loan.get("noc_status") or "NOT_REQUESTED",
+            "requested_at": loan.get("noc_requested_at"),
             "reference_no": loan.get("noc_reference_no"),
             "approved_at": loan.get("noc_approved_at"),
             "generated_at": loan.get("noc_generated_at"),
+            "rejected_at": loan.get("noc_rejected_at"),
+            "rejection_reason": loan.get("noc_rejection_reason"),
             "approved_by": noc_approver,
+            "can_request": bool(loan.get("noc_status") in [None, "NOT_REQUESTED", "REJECTED"]),
             "can_download": bool(loan.get("noc_status") == "APPROVED"),
+        }
+
+    async def request_noc(self, user_id: str, loan_id: str):
+        if not ObjectId.is_valid(loan_id):
+            raise ValueError("Invalid loan id")
+
+        loan = await self.repo.collection.find_one(
+            {"_id": ObjectId(loan_id), "user_id": ObjectId(user_id)}
+        )
+        if not loan:
+            raise ValueError("Loan not found")
+
+        if loan.get("status") != LoanApplicationStatus.CLOSED:
+            raise ValueError("NOC can only be requested after loan closure")
+
+        current_status = loan.get("noc_status")
+        if current_status in ["REQUESTED", "PENDING"]:
+            raise ValueError("NOC request already raised and pending Loan Manager action")
+        if current_status == "APPROVED":
+            raise ValueError("NOC already approved")
+
+        now = datetime.utcnow()
+        await self.repo.collection.update_one(
+            {"_id": ObjectId(loan_id)},
+            {
+                "$set": {
+                    "noc_status": "REQUESTED",
+                    "noc_requested_at": now,
+                },
+                "$unset": {
+                    "noc_approved_by": "",
+                    "noc_approved_at": "",
+                    "noc_generated_at": "",
+                    "noc_rejected_by": "",
+                    "noc_rejected_at": "",
+                    "noc_rejection_reason": "",
+                },
+            },
+        )
+
+        return {
+            "message": "NOC request raised successfully",
+            "noc_status": "REQUESTED",
+            "requested_at": now,
         }
 
     async def generate_user_noc_pdf(self, user_id: str, loan_id: str):

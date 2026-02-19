@@ -154,6 +154,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
   const [selectedLoanId, setSelectedLoanId] = useState<string | null>(null);
   const [loanDetails, setLoanDetails] = useState<LoanDetailsResponse | null>(null);
   const [nocDownloading, setNocDownloading] = useState(false);
+  const [nocRequesting, setNocRequesting] = useState(false);
 
   const toast = useToast();
 
@@ -609,7 +610,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-2xl rounded-xl bg-white shadow-lg border border-gray-200">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
             <div className="flex items-center justify-between px-5 py-4 border-b">
               <div>
                 <div className="text-lg font-semibold text-gray-900">Loan Details</div>
@@ -629,7 +630,7 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="min-h-0 overflow-y-auto p-5 space-y-4">
               {detailsLoading ? (
                 <div className="text-sm text-gray-600">Loading loan details...</div>
               ) : detailsError ? (
@@ -717,23 +718,68 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
 
                   <div className="rounded border p-3">
                     <div className="text-xs text-gray-500">NOC Status</div>
+                    {(() => {
+                      const nocStatus = loanDetails.noc?.status || "NOT_REQUESTED";
+                      const canRequestNoc = Boolean(
+                        loanDetails.application_status === "CLOSED" &&
+                        (loanDetails.noc?.can_request || ["NOT_REQUESTED", "REJECTED"].includes(nocStatus))
+                      );
+                      const canDownloadNoc = Boolean(loanDetails.noc?.can_download);
+
+                      return (
+                        <>
                     <div className="text-sm text-gray-900 mt-1">
-                      {loanDetails.noc?.status || "Not available"}
+                            {nocStatus}
                     </div>
+                          <div className="text-xs text-gray-600 mt-1">
+                            Requested At: {loanDetails.noc?.requested_at || "-"}
+                          </div>
                     <div className="text-xs text-gray-600 mt-1">
                       Reference: {loanDetails.noc?.reference_no || "-"}
                     </div>
                     <div className="text-xs text-gray-600">
                       Approved By: {loanDetails.noc?.approved_by?.name || "-"}
                     </div>
+                          <div className="text-xs text-gray-600">
+                            Rejected At: {loanDetails.noc?.rejected_at || "-"}
+                          </div>
+                          <div className="text-xs text-gray-600">
+                            Rejection Reason: {loanDetails.noc?.rejection_reason || "-"}
+                          </div>
                     <div className="text-xs text-gray-600">
                       Monify Stamp: Applied on generated NOC PDF
                     </div>
-                    <div className="mt-3">
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className="px-3 py-1.5 border rounded bg-white hover:bg-gray-50 disabled:opacity-50"
+                              disabled={!selectedLoanId || !canRequestNoc || nocRequesting || nocDownloading}
+                              onClick={async () => {
+                                if (!selectedLoanId) return;
+                                try {
+                                  setNocRequesting(true);
+                                  await LoanDetailsService.requestNoc(selectedLoanId);
+                                  const updated = await LoanDetailsService.getDetails(selectedLoanId);
+                                  setLoanDetails(updated);
+                                  await refreshLoans();
+                                  toast.push({ type: "success", message: "NOC request raised successfully" });
+                                } catch (e: unknown) {
+                                  const maybe = e as { response?: { data?: { detail?: string } } };
+                                  toast.push({
+                                    type: "error",
+                                    message: maybe?.response?.data?.detail || "Failed to raise NOC request",
+                                  });
+                                } finally {
+                                  setNocRequesting(false);
+                                }
+                              }}
+                            >
+                              {nocRequesting ? "Requesting..." : "Request NOC"}
+                            </button>
                       <button
                         type="button"
                         className="px-3 py-1.5 border rounded bg-white hover:bg-gray-50 disabled:opacity-50"
-                        disabled={!loanDetails.noc?.can_download || nocDownloading}
+                              disabled={!canDownloadNoc || nocDownloading || nocRequesting}
                         onClick={async () => {
                           if (!selectedLoanId) return;
                           try {
@@ -761,7 +807,10 @@ const LoanApplication = ({ user }: LoanApplicationProps) => {
                       >
                         {nocDownloading ? "Downloading..." : "Download NOC"}
                       </button>
-                    </div>
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 </>
               ) : (

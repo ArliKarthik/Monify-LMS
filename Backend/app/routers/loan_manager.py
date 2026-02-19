@@ -10,7 +10,8 @@ from app.schemas.loan_decision import (
     LoanDecisionRequest,
     LoanFinalizeRequest,
     LoanEscalationRequest,
-    LoanAutoDecisionRequest
+    LoanAutoDecisionRequest,
+    NocRejectRequest,
 )
 from app.services.loan_manager_service import LoanManagerService
  
@@ -196,6 +197,27 @@ async def approve_noc(
 
     try:
         return await service.approve_noc(loan_id=loan_id, manager_id=auth.user_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+
+
+@router.post("/applications/{loan_id}/noc/reject")
+async def reject_noc(
+    loan_id: str,
+    payload: NocRejectRequest,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.LOAN_MANAGER:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Loan Manager access required"
+        )
+
+    try:
+        return await service.reject_noc(loan_id=loan_id, manager_id=auth.user_id, reason=payload.reason)
     except ValueError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
