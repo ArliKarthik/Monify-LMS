@@ -29,11 +29,15 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
   const [tenure, setTenure] = useState<number>(12);
   const [reason, setReason] = useState("");
   const [monthlyIncome, setMonthlyIncome] = useState("");
+  const [monthlyIncomeLocked, setMonthlyIncomeLocked] = useState(false);
   const [occupation, setOccupation] = useState(user.occupation || "");
+  const [pendingEmis, setPendingEmis] = useState("0");
+  const [previousLoans, setPreviousLoans] = useState("0");
   const [incomeSlipUrl, setIncomeSlipUrl] = useState("");
   const [incomeSlipFile, setIncomeSlipFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadInfo, setUploadInfo] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
 
   const [serverPreview, setServerPreview] = useState<LoanPreviewResponse | null>(null);
@@ -51,7 +55,9 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
     if (!Number.isFinite(loanAmountNum) || loanAmountNum < 1 || loanAmountNum > 5_000_000) {
       return "Loan amount must be between 1 and 50,00,000";
     }
-    if (!monthlyIncome) return "Monthly income is required";
+    if (!monthlyIncomeLocked || !monthlyIncome) {
+      return "Gross salary could not be extracted from payslip. Please upload another payslip PDF."
+    }
     const monthlyIncomeNum = Number(monthlyIncome);
     if (!Number.isFinite(monthlyIncomeNum) || monthlyIncomeNum < 1 || monthlyIncomeNum > 1_000_000) {
       return "Monthly income must be between 1 and 10,00,000";
@@ -59,6 +65,14 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
     if (!occupation.trim()) return "Occupation is required";
     if (occupation.trim().length < 1 || occupation.trim().length > 25) {
       return "Occupation must be between 1 and 25 characters";
+    }
+    const pendingEmisNum = Number(pendingEmis);
+    if (!Number.isInteger(pendingEmisNum) || pendingEmisNum < 0) {
+      return "Pending EMIs must be a whole number (0 or more)";
+    }
+    const previousLoansNum = Number(previousLoans);
+    if (!Number.isInteger(previousLoansNum) || previousLoansNum < 0) {
+      return "Previous loans must be a whole number (0 or more)";
     }
     if (!incomeSlipUrl.trim()) return "Income slip URL is required";
     return null;
@@ -70,6 +84,8 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
     monthly_income: Number(monthlyIncome),
     occupation: occupation.trim(),
     income_slip_url: incomeSlipUrl.trim(),
+    pending_emis: Number(pendingEmis),
+    previous_loans: Number(previousLoans),
   };
 
   return (
@@ -137,11 +153,14 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
           min={1}
           max={1000000}
           value={monthlyIncome}
-          onChange={(e) => setMonthlyIncome(e.target.value)}
+          readOnly
           className="w-full border rounded px-3 py-2"
-          placeholder="Enter monthly income"
-          disabled={disabled}
+          placeholder="Auto-filled from uploaded payslip (Gross Salary)"
+          disabled={disabled || !monthlyIncomeLocked}
         />
+        <div className="text-xs text-gray-500 mt-1">
+          Monthly income is auto-filled from gross salary in the uploaded payslip and cannot be edited manually.
+        </div>
       </div>
 
       <div>
@@ -154,6 +173,34 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
           placeholder="Enter occupation (example: EMPLOYEE)"
           minLength={1}
           maxLength={25}
+          disabled={disabled}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">Pending EMIs</label>
+        <input
+          type="number"
+          min={0}
+          step={1}
+          value={pendingEmis}
+          onChange={(e) => setPendingEmis(e.target.value)}
+          className="w-full border rounded px-3 py-2"
+          placeholder="Enter current pending EMI count"
+          disabled={disabled}
+        />
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium mb-1">Previous Loans</label>
+        <input
+          type="number"
+          min={0}
+          step={1}
+          value={previousLoans}
+          onChange={(e) => setPreviousLoans(e.target.value)}
+          className="w-full border rounded px-3 py-2"
+          placeholder="Enter previously closed loan count"
           disabled={disabled}
         />
       </div>
@@ -188,10 +235,30 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
                 return;
               }
               setUploadError(null);
+              setUploadInfo(null);
               setUploading(true);
+              setMonthlyIncomeLocked(false);
+              setMonthlyIncome("");
               try {
                 const res = await UploadService.uploadIncomeSlip(incomeSlipFile);
                 setIncomeSlipUrl(res.url);
+                if (
+                  res.extraction_status === "FOUND" &&
+                  typeof res.extracted_monthly_income === "number" &&
+                  Number.isFinite(res.extracted_monthly_income)
+                ) {
+                  setMonthlyIncome(String(Math.round(res.extracted_monthly_income)));
+                  setMonthlyIncomeLocked(true);
+                } else {
+                  setMonthlyIncomeLocked(false);
+                  setUploadError(
+                    res.extraction_message ||
+                      "Could not extract gross salary from this document. Please upload another payslip PDF."
+                  );
+                }
+                if (res.extraction_message) {
+                  setUploadInfo(res.extraction_message);
+                }
               } catch (e: unknown) {
                 setUploadError(getErrorMessage(e, "Upload failed"));
               } finally {
@@ -210,6 +277,7 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
           )}
         </div>
         {uploadError && <div className="text-sm text-red-600 mt-1">{uploadError}</div>}
+        {uploadInfo && <div className="text-sm text-blue-700 mt-1">{uploadInfo}</div>}
       </div>
 
       <div>
@@ -268,6 +336,8 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
         <div className="p-4 border rounded bg-blue-50 space-y-2">
           <p><strong>Loan Amount:</strong> Rs. {Number(unformatNumber(loanAmount)).toLocaleString("en-IN")}</p>
           <p><strong>Tenure:</strong> {tenure} months</p>
+          <p><strong>Pending EMIs:</strong> {Number(pendingEmis)}</p>
+          <p><strong>Previous Loans:</strong> {Number(previousLoans)}</p>
           <p><strong>CIBIL Score:</strong> {serverPreview.cibil_score}</p>
           <p><strong>System Decision:</strong> {serverPreview.system_decision}</p>
           <p><strong>Interest Rate:</strong> {serverPreview.interest_rate}%</p>
@@ -308,8 +378,8 @@ const ApplyLoanForm = ({ user, disabled = false, onApplied }: Props) => {
                       income_slip_url: previewPayload.income_slip_url,
                       monthly_income: previewPayload.monthly_income,
                       occupation: previewPayload.occupation,
-                      pending_emis: 0,
-                      previous_loans: 0,
+                      pending_emis: previewPayload.pending_emis,
+                      previous_loans: previewPayload.previous_loans,
                     },
                     idempotency
                   );

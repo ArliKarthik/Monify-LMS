@@ -3,6 +3,9 @@ import apiClient from "./api.client";
 export type IncomeSlipUploadResponse = {
   file_name: string;
   url: string;
+  extracted_monthly_income?: number | null;
+  extraction_status?: "FOUND" | "NOT_FOUND";
+  extraction_message?: string;
 };
 
 export const UploadService = {

@@ -65,6 +65,8 @@ class LoanPreviewRequest(BaseModel):
     monthly_income: float = Field(..., ge=1, le=1_000_000, description="Monthly income must be between 1 and 10 lakhs")
     occupation: str = Field(..., min_length=1, max_length=25)
     income_slip_url: HttpUrl
+    pending_emis: int = Field(..., ge=0)
+    previous_loans: int = Field(..., ge=0)
 
     @field_validator("occupation")
     @classmethod

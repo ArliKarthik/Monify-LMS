@@ -6,6 +6,8 @@ export type LoanPreviewRequest = {
   monthly_income: number;
   occupation: string;
   income_slip_url: string;
+  pending_emis: number;
+  previous_loans: number;
 };
 
 export type LoanPreviewResponse = {
@@ -39,4 +41,3 @@ export const LoanPreviewService = {
     }
   },
 };
-

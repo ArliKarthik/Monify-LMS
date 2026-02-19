@@ -12,9 +12,11 @@ from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
 from app.db.mongodb import db
 from app.enums.user import KYCStatus
+from app.services.income_slip_parser_service import IncomeSlipParserService
 
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
+income_slip_parser = IncomeSlipParserService()
 
 ALLOWED_IDENTITY_DOCS = ("AADHAAR", "PAN", "DRIVING_LICENCE")
 ALLOWED_IDENTITY_CONTENT_TYPES = (
@@ -83,9 +85,20 @@ async def upload_income_slip(
 
     public_path = f"/uploads/files/income-slips/{auth.user_id}/{filename}"
     base = str(request.base_url).rstrip("/")
+    extracted_monthly_income = income_slip_parser.extract_monthly_income_from_pdf(content)
+    extraction_status = "FOUND" if extracted_monthly_income is not None else "NOT_FOUND"
+    extraction_message = (
+        "Gross salary extracted from payslip."
+        if extracted_monthly_income is not None
+        else "Could not extract gross salary from this payslip. Please upload another payslip PDF."
+    )
+
     return {
         "file_name": filename,
         "url": f"{base}{public_path}",
+        "extracted_monthly_income": extracted_monthly_income,
+        "extraction_status": extraction_status,
+        "extraction_message": extraction_message,
     }
 
 @router.post("/identity-document", status_code=status.HTTP_201_CREATED)
