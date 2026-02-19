@@ -61,27 +61,57 @@ const CheckoutForm = ({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <PaymentElement />
-      {message && <div className="text-sm text-red-600">{message}</div>}
-      <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          className="px-4 py-2 border rounded hover:bg-gray-50"
-          onClick={onClose}
-          disabled={processing}
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
-          disabled={processing || !stripe}
-        >
-          {processing ? "Processing..." : "Pay Now"}
-        </button>
-      </div>
-    </form>
+    <div className="relative">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <PaymentElement />
+        {message && <div className="text-sm text-red-600">{message}</div>}
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            className="px-4 py-2 border rounded hover:bg-gray-50"
+            onClick={onClose}
+            disabled={processing}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="px-4 py-2 bg-green-600 text-white rounded disabled:opacity-50"
+            disabled={processing || !stripe}
+          >
+            {processing ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="inline-flex h-4 w-4 items-center justify-center">
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                </span>
+                Processing...
+              </span>
+            ) : (
+              "Pay Now"
+            )}
+          </button>
+        </div>
+      </form>
+      {processing && (
+        <div className="absolute inset-0 z-10 rounded-lg bg-white/70 backdrop-blur-sm">
+          <div className="absolute inset-0 flex items-center justify-center">
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative h-14 w-14">
+                <div className="absolute inset-0 rounded-full border-4 border-emerald-100" />
+                <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-emerald-600 border-r-emerald-500 animate-spin" />
+                <div className="absolute inset-2 rounded-full bg-gradient-to-br from-emerald-50 to-white" />
+              </div>
+              <div className="text-sm font-medium text-gray-700">Finalizing payment...</div>
+              <div className="flex gap-1">
+                <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce" style={{ animationDelay: "0s" }} />
+                <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce" style={{ animationDelay: "0.15s" }} />
+                <span className="h-2 w-2 rounded-full bg-emerald-600 animate-bounce" style={{ animationDelay: "0.3s" }} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 
