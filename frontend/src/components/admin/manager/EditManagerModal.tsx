@@ -23,7 +23,6 @@ const EditManagerModal = ({ manager, onClose, onSave}: Props) => {
             phone,
             role,
         });
-        onClose();
     };
 
 

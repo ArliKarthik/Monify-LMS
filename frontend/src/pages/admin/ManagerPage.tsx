@@ -9,7 +9,7 @@ import DeleteManagerModal from "../../components/admin/manager/DeleteManagerModa
 
 import type { Manager, CreateManagerPayload } from "../../types/manager";
 import { AdminService } from "../../services/admin.service";
-import apiClient from "../../services/api.client"; 
+import apiClient from "../../services/api.client";
 
 const ManagerPage = () => {
   const [managers, setManagers] = useState<Manager[]>([]);
@@ -53,8 +53,8 @@ const ManagerPage = () => {
   // ====================================
   const handleSaveManager = async (updated: Manager) => {
     try {
-      await apiClient.put(
-        `/admin/managers/${updated.manager_id}`,
+      await AdminService.updateManager(
+        updated.manager_id,
         {
           phone: updated.phone,
           role: updated.role,
@@ -63,8 +63,14 @@ const ManagerPage = () => {
 
       setManagers(prev =>
         prev.map(m =>
-          m.manager_id === updated.manager_id ? updated : m
+          m.manager_id === updated.manager_id ? { ...m, ...updated } : m
         )
+      );
+      setSelectedManager(prev =>
+        prev?.manager_id === updated.manager_id ? { ...prev, ...updated } : prev
+      );
+      setEditManager(prev =>
+        prev?.manager_id === updated.manager_id ? { ...prev, ...updated } : prev
       );
 
       setEditManager(null);
