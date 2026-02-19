@@ -346,43 +346,6 @@ const UserProfile = () => {
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
-      {isLocked && (
-        <div className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-          Your account is approved and your profile is now locked. To request changes, contact your Bank Manager using the Contact button.
-        </div>
-      )}
-      {isLocked && (
-        <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-medium">Need a profile/KYC edit?</p>
-              {user.kycEditRequested ? (
-                <p className="text-sm text-blue-900">
-                  Edit request submitted.
-                  {user.kycEditRequestedAt ? ` (${new Date(user.kycEditRequestedAt).toLocaleString("en-IN")})` : ""}
-                </p>
-              ) : (
-                <p className="text-sm text-blue-900">Send a request to your Bank Manager.</p>
-              )}
-              {user.kycEditRequested && user.kycEditRequestReason && (
-                <p className="text-sm text-blue-900">Reason: {user.kycEditRequestReason}</p>
-              )}
-            </div>
-            {!user.kycEditRequested && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditRequestReason("");
-                  setEditRequestOpen(true);
-                }}
-                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-              >
-                Request KYC Edit
-              </button>
-            )}
-          </div>
-        </div>
-      )}
       {user.kycStatus !== "COMPLETED" && (
         <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
           Please complete KYC now. Upload real and valid documents. After KYC submission, documents are locked and the process moves forward only after Bank Manager approval.
@@ -886,6 +849,44 @@ const UserProfile = () => {
           )}
         </div>
       </section>
+
+      {isLocked && (
+        <div className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          Your account is approved and your profile is now locked. To request changes, contact your Bank Manager using the Contact button.
+        </div>
+      )}
+      {isLocked && (
+        <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-medium">Need a profile/KYC edit?</p>
+              {user.kycEditRequested ? (
+                <p className="text-sm text-blue-900">
+                  Edit request submitted.
+                  {user.kycEditRequestedAt ? ` (${new Date(user.kycEditRequestedAt).toLocaleString("en-IN")})` : ""}
+                </p>
+              ) : (
+                <p className="text-sm text-blue-900">Send a request to your Bank Manager.</p>
+              )}
+              {user.kycEditRequested && user.kycEditRequestReason && (
+                <p className="text-sm text-blue-900">Reason: {user.kycEditRequestReason}</p>
+              )}
+            </div>
+            {!user.kycEditRequested && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditRequestReason("");
+                  setEditRequestOpen(true);
+                }}
+                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+              >
+                Request KYC Edit
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {isFirstKycSubmission && (
         <section className="bg-white rounded-xl shadow-sm border border-gray-200 p-5 sm:p-6 space-y-3">
