@@ -757,8 +757,8 @@ const BankManagerDashboard = () => {
       <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">Users</h1>
-            <p className="text-sm text-slate-500">Review KYC, approvals, and requests</p>
+            <h1 className="text-3xl font-bold tracking-tight text-green-900">Users</h1>
+            <p className="mt-1 text-sm text-gray-600">Review KYC, approvals, and requests</p>
           </div>
           <button
             type="button"
