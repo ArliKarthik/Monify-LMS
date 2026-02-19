@@ -4,7 +4,6 @@ from app.models.loan_application import LoanApplication
 from bson import ObjectId
 from app.enums.loan import LoanApplicationStatus
  
- 
 class LoanApplicationRepository:
     def __init__(self):
         self.collection = db.loan_applications

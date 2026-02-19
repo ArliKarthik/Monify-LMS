@@ -196,12 +196,13 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
   const toast = useToast();
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50">
-      <div className="absolute inset-0 bg-black opacity-30" onClick={onClose} />
-      <div className="bg-white rounded shadow-lg max-w-3xl w-full p-6 z-10">
+    <div className="fixed inset-0 z-[1000] overflow-y-auto">
+      <div className="fixed inset-0 bg-black/30" onClick={onClose} />
+      <div className="relative z-[1001] mx-auto my-4 w-full max-w-2xl px-4">
+        <div className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded bg-white p-5 shadow-lg md:p-6">
         <h3 className="text-lg font-bold mb-3">Loan Details — {loan.loan_id}</h3>
 
-        <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
           <div><strong>User:</strong> {loan.user_name ?? loan.user_id}</div>
           <div><strong>Loan Type:</strong> {loan.loan_type ?? "-"}</div>
           <div><strong>Amount:</strong> {loan.loan_amount}</div>
@@ -242,7 +243,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           {actionMessage && <div className="mt-2 text-sm text-red-600">{actionMessage}</div>}
         </div>
 
-        <div className="mb-4 grid grid-cols-2 gap-4">
+        <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label className="block text-sm font-medium mb-1">Finalize — Interest Rate (%)</label>
             <input type="number" value={finalInterest as any} onChange={(e) => setFinalInterest(e.target.value === "" ? "" : Number(e.target.value))} className="w-full border rounded p-2" />
@@ -253,7 +254,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           </div>
         </div>
 
-        <div className="flex justify-end space-x-2">
+        <div className="sticky bottom-0 flex justify-end space-x-2 border-t border-gray-200 bg-white pt-3">
           <button className="px-3 py-1" onClick={onClose}>Close</button>
 
           {showAnyActions && (
@@ -290,6 +291,7 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
           )}
 
         </div>
+        </div>
       </div>
 
       {viewingDocument && loan.income_slip_url && (
@@ -301,13 +303,17 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
       )}
 
       {nocPreviewUrl && (
-        <div className="fixed inset-0 flex items-center justify-center z-[60]">
-          <div className="absolute inset-0 bg-black/40" onClick={() => {
-            URL.revokeObjectURL(nocPreviewUrl);
-            setNocPreviewUrl(null);
-          }} />
-          <div className="relative bg-white rounded shadow-2xl w-11/12 h-5/6 z-10 flex flex-col">
-            <div className="flex items-center justify-between border-b p-4">
+        <div className="fixed inset-0 z-[1200] overflow-y-auto">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => {
+              URL.revokeObjectURL(nocPreviewUrl);
+              setNocPreviewUrl(null);
+            }}
+          />
+          <div className="relative z-[1201] mx-auto my-4 w-[95vw] max-w-6xl px-2">
+            <div className="flex h-[92vh] flex-col overflow-hidden rounded bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b p-4">
               <h3 className="text-lg font-semibold">NOC Preview</h3>
               <button
                 type="button"
@@ -319,9 +325,10 @@ const LoanViewModal: React.FC<Props> = ({ loan, onClose, onSaved, context = "das
               >
                 Close
               </button>
-            </div>
-            <div className="flex-1 bg-gray-100">
-              <iframe src={nocPreviewUrl} title="NOC Preview" className="w-full h-full border-0" />
+              </div>
+              <div className="flex-1 bg-gray-100">
+                <iframe src={nocPreviewUrl} title="NOC Preview" className="h-full w-full border-0" />
+              </div>
             </div>
           </div>
         </div>

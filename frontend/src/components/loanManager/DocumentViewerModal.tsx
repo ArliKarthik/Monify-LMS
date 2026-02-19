@@ -78,9 +78,10 @@ const DocumentViewerModal: React.FC<Props> = ({ documentUrl, documentName = "Doc
   }, [documentUrl]);
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50">
-      <div className="absolute inset-0 bg-black opacity-40" onClick={onClose} />
-      <div className="bg-white rounded shadow-2xl w-11/12 h-5/6 z-10 flex flex-col">
+    <div className="fixed inset-0 z-[1300] overflow-y-auto">
+      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
+      <div className="relative z-[1301] mx-auto my-4 w-[95vw] max-w-6xl px-2">
+        <div className="flex h-[92vh] flex-col overflow-hidden rounded bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b p-4 bg-gray-50">
           <h2 className="text-lg font-semibold text-gray-900">{documentName}</h2>
@@ -131,6 +132,7 @@ const DocumentViewerModal: React.FC<Props> = ({ documentUrl, documentName = "Doc
               style={{ display: "block" }}
             />
           )}
+        </div>
         </div>
       </div>
     </div>
