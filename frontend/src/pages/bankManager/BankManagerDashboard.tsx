@@ -754,8 +754,8 @@ const BankManagerDashboard = () => {
   const canEditKycDraft = !!kycDetails?.kyc_edit_request?.requested;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100">
-      <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8">
+    <>
+      <div className="loan-dashboard-fade-in space-y-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-green-900">Users</h1>
@@ -968,7 +968,7 @@ const BankManagerDashboard = () => {
             </button>
           </div>
         </div>
-      </main>
+      </div>
 
       {notificationOpen && (
         <div className="fixed inset-0 z-40">
@@ -1702,7 +1702,7 @@ const BankManagerDashboard = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 
