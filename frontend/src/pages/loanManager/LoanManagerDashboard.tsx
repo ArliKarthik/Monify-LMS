@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ClipboardList, Search, ShieldAlert, TimerReset, XCircle } from "lucide-react";
+import { BellRing, CheckCircle2, ClipboardList, Search, ShieldAlert, TimerReset, XCircle } from "lucide-react";
 import { LoanManagerService } from "../../services/loanManager.service";
 import type { LoanApplicationDTO } from "../../types/loan";
 import LoanApplicationTable from "../../components/loanManager/LoanApplicationTable";
@@ -76,6 +76,20 @@ const LoanManagerDashboard = () => {
   const total = filtered.length;
   const start = (page - 1) * pageSize;
   const displayed = useMemo(() => filtered.slice(start, start + pageSize), [filtered, start, pageSize]);
+  const pendingNocRequests = useMemo(
+    () =>
+      loans.filter(
+        (l) => l.loan_status === "CLOSED" && ["REQUESTED", "PENDING"].includes(String(l.noc_status || ""))
+      ).length,
+    [loans]
+  );
+  const pendingNocRequestNames = useMemo(() => {
+    return loans
+      .filter((l) => l.loan_status === "CLOSED" && ["REQUESTED", "PENDING"].includes(String(l.noc_status || "")))
+      .map((l) => l.user_name || l.user_id)
+      .filter((n): n is string => Boolean(n))
+      .slice(0, 5);
+  }, [loans]);
 
   const kpiTargets = useMemo(() => {
     const source = filtered;
@@ -189,6 +203,20 @@ const LoanManagerDashboard = () => {
           {total} results
         </div>
       </div>
+
+      {pendingNocRequests > 0 && (
+        <div className="loan-dashboard-slide-up rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="flex items-center gap-2 font-medium">
+            <BellRing size={16} />
+            NOC requests pending: {pendingNocRequests}
+          </div>
+          <div className="mt-1 text-amber-700">
+            Pending users: {pendingNocRequestNames.join(", ")}
+            {pendingNocRequests > pendingNocRequestNames.length ? " ..." : ""}
+          </div>
+          <div className="mt-1 text-amber-700">Open a loan and use View to approve/reject requested NOC.</div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[

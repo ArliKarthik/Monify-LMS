@@ -67,7 +67,7 @@ export interface User {
   emiPaid?: number;
   emiTotal?: number;
   loanId?: string;
-  nocStatus?: "PENDING" | "APPROVED" | null;
+  nocStatus?: "NOT_REQUESTED" | "REQUESTED" | "REJECTED" | "PENDING" | "APPROVED" | null;
   nocReferenceNo?: string | null;
   nocApprovedAt?: string | null;
   nocGeneratedAt?: string | null;

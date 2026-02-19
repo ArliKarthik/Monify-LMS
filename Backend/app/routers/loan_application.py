@@ -111,6 +111,20 @@ async def get_loan_noc_details(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
+@router.post("/{loan_id}/noc/request")
+async def request_loan_noc(
+    loan_id: str,
+    auth: AuthContext = Depends(get_current_user)
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403)
+
+    try:
+        return await service.request_noc(auth.user_id, loan_id)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
 @router.get("/{loan_id}/noc/download")
 async def download_loan_noc(
     loan_id: str,

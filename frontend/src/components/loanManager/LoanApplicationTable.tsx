@@ -12,6 +12,9 @@ interface Props {
 }
 
 const LoanApplicationTable: React.FC<Props> = ({ loans, onView }) => {
+  const hasPendingNocRequest = (loan: LoanApplicationDTO) =>
+    loan.loan_status === "CLOSED" && ["REQUESTED", "PENDING"].includes(String(loan.noc_status || ""));
+
   const getStatusBadge = (status: LoanApplicationDTO["loan_status"]) => {
     if (status === "PENDING") return "bg-yellow-100 text-yellow-800 border-yellow-200";
     if (status === "FINALIZED") return "bg-green-100 text-green-800 border-green-200";
@@ -64,6 +67,7 @@ const LoanApplicationTable: React.FC<Props> = ({ loans, onView }) => {
               </tr>
             ) : (
               loans.map((l, idx) => {
+                const pendingNoc = hasPendingNocRequest(l);
                 return (
                   <tr
                     key={l.loan_id}
@@ -71,7 +75,16 @@ const LoanApplicationTable: React.FC<Props> = ({ loans, onView }) => {
                     style={{ animationDelay: `${idx * 55}ms` }}
                   >
                     <td className="px-5 py-3 text-sm font-medium text-gray-800">{l.loan_id}</td>
-                    <td className="px-5 py-3 text-sm text-gray-700">{l.user_name ?? l.user_id}</td>
+                    <td className="px-5 py-3 text-sm text-gray-700">
+                      <div className="flex items-center gap-2">
+                        <span>{l.user_name ?? l.user_id}</span>
+                        {pendingNoc && (
+                          <span className="inline-flex rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                            NOC Requested
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-5 py-3 text-right text-sm font-semibold text-gray-800">
                       {l.loan_amount}
                     </td>
@@ -88,11 +101,15 @@ const LoanApplicationTable: React.FC<Props> = ({ loans, onView }) => {
                     <td className="px-5 py-3 text-sm text-gray-600">{(l.applied_at ?? l.created_at) ?? "-"}</td>
                     <td className="px-5 py-3 text-center text-sm">
                       <button
-                        className="dashboard-ripple-btn loan-view-btn inline-flex items-center gap-1.5 rounded-full bg-green-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 hover:bg-green-700 hover:shadow-[0_0_0_4px_rgba(34,197,94,0.2)]"
+                        className={`dashboard-ripple-btn loan-view-btn inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 ${
+                          pendingNoc
+                            ? "bg-amber-600 hover:bg-amber-700 hover:shadow-[0_0_0_4px_rgba(217,119,6,0.2)]"
+                            : "bg-green-600 hover:bg-green-700 hover:shadow-[0_0_0_4px_rgba(34,197,94,0.2)]"
+                        }`}
                         onClick={() => onView ? onView(l) : undefined}
                       >
                         <Eye size={14} />
-                        View
+                        {pendingNoc ? "View NOC Request" : "View"}
                       </button>
                     </td>
                   </tr>
