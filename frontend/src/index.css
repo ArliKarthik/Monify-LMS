@@ -134,3 +134,54 @@ body {
   75% { transform: translateX(-4px); }
   100% { transform: translateX(0); }
 }
+
+.loan-dashboard-fade-in {
+  animation: loanDashboardFadeIn 450ms ease both;
+}
+
+.loan-dashboard-slide-up {
+  animation: loanDashboardSlideUp 520ms ease both;
+}
+
+.loan-filter-input:focus {
+  border-color: #22c55e;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18);
+}
+
+.loan-view-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.loan-row-entrance {
+  opacity: 0;
+  transform: translateY(10px);
+  animation: loanRowStaggerIn 420ms ease forwards;
+}
+
+@keyframes loanDashboardFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes loanDashboardSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loanRowStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
