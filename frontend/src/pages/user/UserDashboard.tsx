@@ -9,6 +9,7 @@ import {
   Copy,
   HandCoins,
   Loader2,
+  RefreshCw,
   Wallet,
 } from "lucide-react";
 import type { User } from "../../types/user";
@@ -54,6 +55,9 @@ const UserDashboard = () => {
   const [activeLoansCount, setActiveLoansCount] = useState(0);
   const [nextEmiDueDate, setNextEmiDueDate] = useState<Date | null>(null);
   const [emiProgress, setEmiProgress] = useState(0);
+  const [loanAmount, setLoanAmount] = useState(0);
+  const [loanTenure, setLoanTenure] = useState(0);
+  const [remainingPrincipal, setRemainingPrincipal] = useState(0);
   const [copySuccess, setCopySuccess] = useState(false);
   const [amountError, setAmountError] = useState("");
   const [pinError, setPinError] = useState("");
@@ -139,10 +143,13 @@ const UserDashboard = () => {
     }
   };
 
-  const validateAmount = (value: string) => {
+  const validateAmount = (value: string, action: "DEPOSIT" | "WITHDRAW") => {
     if (!value.trim()) return "Amount is required";
     const n = Number(value);
-    if (!n || n <= 0) return "Enter a valid amount";
+    if (!Number.isFinite(n) || n <= 0) return "Enter a valid amount";
+    if (n < 1) return "Minimum amount is Rs. 1";
+    if (n > 1_000_000) return "Maximum amount per transaction is Rs. 10,00,000";
+    if (action === "WITHDRAW" && balanceVisible && n > balance) return "Insufficient balance for this withdrawal";
     return "";
   };
 
@@ -199,13 +206,20 @@ const UserDashboard = () => {
       if (!repayableLoan?.loan_id) {
         setEmiProgress(0);
         setNextEmiDueDate(null);
+        setLoanAmount(0);
+        setLoanTenure(0);
+        setRemainingPrincipal(0);
         return;
       }
+
+      setLoanAmount(Number(repayableLoan.loan_amount || 0));
+      setLoanTenure(Number(repayableLoan.tenure_months || 0));
 
       const summary = await RepaymentService.getSummary(repayableLoan.loan_id);
       const total = Number(summary?.total_emis || 0);
       const paid = Number(summary?.paid_emis || 0);
       setEmiProgress(total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0);
+      setRemainingPrincipal(Number(summary?.outstanding_amount || 0));
 
       const nextPending = (summary?.emis || [])
         .filter((emi) => emi.status === "PENDING" && emi.due_date)
@@ -215,6 +229,9 @@ const UserDashboard = () => {
       setActiveLoansCount(0);
       setEmiProgress(0);
       setNextEmiDueDate(null);
+      setLoanAmount(0);
+      setLoanTenure(0);
+      setRemainingPrincipal(0);
     }
   };
 
@@ -291,6 +308,14 @@ const UserDashboard = () => {
       .join(" ");
 
     return { width, height, creditPath, debitPath, pointX };
+  }, [monthlyFlowSeries]);
+
+  const monthlyFlowSummary = useMemo(() => {
+    const totalDeposit = monthlyFlowSeries.reduce((sum, row) => sum + row.credit, 0);
+    const totalWithdraw = monthlyFlowSeries.reduce((sum, row) => sum + row.debit, 0);
+    const netFlow = totalDeposit - totalWithdraw;
+    const avgMonthlyVolume = (totalDeposit + totalWithdraw) / Math.max(1, monthlyFlowSeries.length);
+    return { totalDeposit, totalWithdraw, netFlow, avgMonthlyVolume };
   }, [monthlyFlowSeries]);
 
   const emiCountdown = useMemo(() => {
@@ -408,7 +433,7 @@ const UserDashboard = () => {
   }, []);
 
   const handleAmountAction = async () => {
-    const amountValidation = validateAmount(amount);
+    const amountValidation = validateAmount(amount, moneyAction);
     const pinValidation = validatePin(digiPin);
     const parsedAmount = Number(amount);
 
@@ -428,7 +453,6 @@ const UserDashboard = () => {
           : await AccountService.debit(parsedAmount, digiPin);
 
       setBalance(Number(res?.balance ?? balance));
-      setBalanceVisible(true);
       setAmount("");
       setDigiPin("");
       setAmountError("");
@@ -442,8 +466,8 @@ const UserDashboard = () => {
         type: "success",
         message:
           moneyAction === "DEPOSIT"
-            ? "Amount deposited successfully"
-            : "Amount withdrawn successfully",
+            ? `Deposited ${formatINR(parsedAmount)} successfully`
+            : `Withdrawn ${formatINR(parsedAmount)} successfully`,
       });
     } catch (e: unknown) {
       triggerFormShake();
@@ -454,6 +478,10 @@ const UserDashboard = () => {
     } finally {
       setProcessing(false);
     }
+  };
+
+  const handleCheckBalance = () => {
+    setShowBalancePrompt(true);
   };
 
   const handleSecureBalanceCheck = async () => {
@@ -470,9 +498,9 @@ const UserDashboard = () => {
       setAccountNumber(String(res?.account_number || accountNumber || ""));
       setIfscCode(String(res?.ifsc_code || ifscCode || ""));
       setBalanceVisible(true);
+      toast.push({ type: "success", message: `Balance fetched: ${formatINR(Number(res?.balance ?? 0))}` });
       setShowBalancePrompt(false);
       setBalancePin("");
-      toast.push({ type: "success", message: "Balance fetched successfully" });
     } catch (e: unknown) {
       toast.push({ type: "error", message: getErrorMessage(e, "Failed to fetch balance") });
     } finally {
@@ -572,7 +600,7 @@ const UserDashboard = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <ButtonLoader
                     type="button"
-                    onClick={() => setShowBalancePrompt(true)}
+                    onClick={handleCheckBalance}
                     isLoading={checkingBalance}
                     disabled={processing || checkingBalance}
                     variant="secondary"
@@ -580,6 +608,16 @@ const UserDashboard = () => {
                   >
                     Check Balance
                   </ButtonLoader>
+                  <button
+                    type="button"
+                    onClick={handleCheckBalance}
+                    disabled={processing || checkingBalance}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/40 bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-50"
+                    title="Refresh balance"
+                    aria-label="Refresh balance"
+                  >
+                    <RefreshCw size={16} className={checkingBalance ? "animate-spin" : ""} />
+                  </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                   <div className="rounded-xl border border-white/30 bg-white/10 p-3 backdrop-blur-sm">
@@ -657,6 +695,7 @@ const UserDashboard = () => {
                 </div>
               </div>
             </div>
+
           </section>
 
           <section ref={transactionsActionRef} className={`rounded-2xl border border-green-100 bg-white p-6 shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl user-dashboard-slide-up ${formShake ? "dashboard-shake" : ""}`}>
@@ -694,7 +733,7 @@ const UserDashboard = () => {
                     const value = e.target.value;
                     if (/^\d*\.?\d{0,2}$/.test(value)) {
                       setAmount(value);
-                      setAmountError(validateAmount(value));
+                      setAmountError(validateAmount(value, moneyAction));
                     }
                   }}
                   autoComplete="off"
@@ -708,6 +747,11 @@ const UserDashboard = () => {
                   Enter amount
                 </span>
                 {amountError && <span className="mt-1 block text-xs text-red-600">{amountError}</span>}
+                {!amountError && amount && (
+                  <span className="mt-1 block text-xs text-green-700">
+                    {moneyAction === "DEPOSIT" ? "You will deposit" : "You will withdraw"} {formatINR(Number(amount))}
+                  </span>
+                )}
               </label>
 
               <label className="relative block">
@@ -919,6 +963,26 @@ const UserDashboard = () => {
               <h3 className="text-lg font-semibold text-gray-900">Monthly Flow (Deposit vs Withdraw)</h3>
               <span className="text-xs text-gray-500">Last 6 months</span>
             </div>
+            <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Total Deposits</p>
+                <p className="mt-1 text-sm font-semibold text-green-700">{formatINR(monthlyFlowSummary.totalDeposit)}</p>
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Total Withdrawals</p>
+                <p className="mt-1 text-sm font-semibold text-gray-900">{formatINR(monthlyFlowSummary.totalWithdraw)}</p>
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Net Cash Flow</p>
+                <p className={`mt-1 text-sm font-semibold ${monthlyFlowSummary.netFlow >= 0 ? "text-green-700" : "text-red-700"}`}>
+                  {formatINR(monthlyFlowSummary.netFlow)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                <p className="text-xs text-gray-500">Avg Monthly Volume</p>
+                <p className="mt-1 text-sm font-semibold text-gray-900">{formatINR(monthlyFlowSummary.avgMonthlyVolume)}</p>
+              </div>
+            </div>
             <div className="overflow-x-auto">
               <svg viewBox={`0 0 ${lineChartData.width} ${lineChartData.height}`} className="h-44 min-w-[460px] w-full">
                 <defs>
@@ -1039,14 +1103,20 @@ const UserDashboard = () => {
 
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-gray-200 p-3">
-                <p className="text-xs text-gray-500">Active Loans</p>
-                <p className="mt-1 text-2xl font-bold text-gray-900">{activeLoansCount}</p>
+                <p className="text-xs text-gray-500">Loan Amount</p>
+                <p className="mt-1 text-lg font-bold text-gray-900">{formatINR(loanAmount)}</p>
+              </div>
+              <div className="rounded-xl border border-gray-200 p-3">
+                <p className="text-xs text-gray-500">Tenure</p>
+                <p className="mt-1 text-sm font-semibold text-gray-900">{loanTenure ? `${loanTenure} months` : "-"}</p>
+              </div>
+              <div className="rounded-xl border border-gray-200 p-3">
+                <p className="text-xs text-gray-500">Remaining Principal</p>
+                <p className="mt-1 text-sm font-semibold text-gray-900">{formatINR(remainingPrincipal)}</p>
               </div>
               <div className="rounded-xl border border-gray-200 p-3">
                 <p className="text-xs text-gray-500">Next EMI Due</p>
-                <p className="mt-1 text-sm font-semibold text-gray-900">
-                  {nextEmiDueDate ? nextEmiDueDate.toLocaleDateString("en-IN") : "-"}
-                </p>
+                <p className="mt-1 text-sm font-semibold text-gray-900">{nextEmiDueDate ? nextEmiDueDate.toLocaleDateString("en-IN") : "-"}</p>
               </div>
             </div>
 

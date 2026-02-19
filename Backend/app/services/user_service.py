@@ -25,8 +25,12 @@ class UserService:
         if existing_aadhaar:
             raise ValueError("Aadhaar already registered")
 
+        full_name = f"{payload.first_name} {payload.last_name}".strip()
+
         user_doc = {
-            "name": payload.name,
+            "name": full_name,
+            "first_name": payload.first_name,
+            "last_name": payload.last_name,
             "phone": payload.phone,
             "aadhaar": payload.aadhaar,
             "password_hash": hash_password(payload.password),
