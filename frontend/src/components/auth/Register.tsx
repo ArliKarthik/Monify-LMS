@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { AuthService } from "../../services/auth.service";
 import { useToast } from "../../context/ToastContext";
 import { aadhaarDigits, formatAadhaar, isValidAadhaarDigits } from "../../utils/aadhaar";
-import { Eye, EyeOff, CheckCircle, Shield, Lock } from "lucide-react";
+import { Eye, EyeOff, CheckCircle, Shield, Lock, ShieldCheck } from "lucide-react";
 import CircularLoader from "../loaders/CircularLoader";
 
 interface RegisterProps {
@@ -68,7 +68,7 @@ const Register = ({
     }
 
     if (!isValidAadhaarDigits(aadhaar)) {
-      setError("Aadhaar number must be in XXXX-XXXX-XXXX format");
+      setError("Aadhaar number must be in XXXX XXXX XXXX format");
       return;
     }
 
@@ -140,11 +140,15 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
           </p>
 
           {/* Registration Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-4"
+            autoComplete="off"
+          >
             {/* Name */}
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
-                👤 Name
+                Name
               </label>
               <input
                 type="text"
@@ -154,6 +158,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
                 minLength={5}
                 maxLength={20}
+                autoComplete="off"
                 required
               />
             </div>
@@ -161,7 +166,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
             {/* Phone */}
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
-                📱 Phone
+                Phone
               </label>
               <input
                 type="tel"
@@ -172,6 +177,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                 maxLength={10}
                 pattern="\d{10}"
                 inputMode="numeric"
+                autoComplete="off"
                 required
               />
             </div>
@@ -179,7 +185,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
             {/* Aadhaar */}
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
-                🆔 Aadhaar Number
+                Aadhaar Number
               </label>
               <input
                 type="text"
@@ -188,7 +194,8 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
                 inputMode="numeric"
                 maxLength={14}
-                placeholder="XXXX-XXXX-XXXX"
+                placeholder="XXXX XXXX XXXX"
+                autoComplete="off"
                 required
               />
               <p className="text-xs text-gray-500 mt-1 flex items-center gap-1">
@@ -199,7 +206,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
             {/* Password */}
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
-                🔐 Password
+                Password
               </label>
               <div className="relative">
                 <input
@@ -207,15 +214,17 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a password"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  className="password-input appearance-none w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm pr-12"
                   minLength={6}
                   maxLength={13}
+                  autoComplete="new-password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  className="absolute inset-y-0 right-4 flex items-center text-gray-500 hover:text-gray-700"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -225,7 +234,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
             {/* Confirm Password */}
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-2">
-                🔐 Confirm Password
+              Confirm Password
               </label>
               <div className="relative">
                 <input
@@ -233,15 +242,17 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm your password"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  className="password-input appearance-none w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm pr-12"
                   minLength={6}
                   maxLength={13}
+                  autoComplete="new-password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  className="absolute inset-y-0 right-4 flex items-center text-gray-500 hover:text-gray-700"
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
                 >
                   {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -251,7 +262,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
             {/* Error Message */}
             {error && (
               <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm font-medium flex items-center gap-2">
-                ⚠️ {error}
+                {error}
               </div>
             )}
 
@@ -276,7 +287,7 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
 
           {/* Security Features */}
           <div className="mt-6 pt-6 border-t border-gray-200">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
                   <Lock className="text-green-600" size={16} />
@@ -293,6 +304,15 @@ bg-gradient-to-br from-sky-100 via-emerald-100 to-teal-200">
                 <div>
                   <p className="text-xs font-semibold text-gray-700">RBI</p>
                   <p className="text-xs text-gray-500">Compliant</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <ShieldCheck className="text-green-600" size={16} />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-gray-700">ISO 27001</p>
+                  <p className="text-xs text-gray-500">Certified</p>
                 </div>
               </div>
             </div>

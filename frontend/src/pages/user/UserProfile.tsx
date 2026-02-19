@@ -200,7 +200,7 @@ const UserProfile = () => {
 
     if (isFirstKycSubmission) {
       if (!isValidAadhaarDigits(form.aadhaar)) {
-        toast.push({ type: "error", message: "Enter Aadhaar in XXXX-XXXX-XXXX format" });
+        toast.push({ type: "error", message: "Enter Aadhaar in XXXX XXXX XXXX format" });
         return;
       }
       if (!kycAcceptanceChecked) {
@@ -463,7 +463,7 @@ const UserProfile = () => {
                     setForm((prev) => ({ ...prev, aadhaar: formatAadhaar(e.target.value) }))
                   }
                   className="w-full border rounded-lg px-3 py-2"
-                  placeholder="XXXX-XXXX-XXXX"
+                  placeholder="XXXX XXXX XXXX"
                   inputMode="numeric"
                   maxLength={14}
                 />
