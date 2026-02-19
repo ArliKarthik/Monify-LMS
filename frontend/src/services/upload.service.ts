@@ -18,4 +18,16 @@ export const UploadService = {
     });
     return res.data;
   },
+
+  async deleteIncomeSlip(fileName: string): Promise<{ message: string }> {
+    const res = await apiClient.delete(`/uploads/income-slip/${encodeURIComponent(fileName)}`);
+    return res.data;
+  },
+
+  async fetchIncomeSlipBlobByUrl(fileUrl: string): Promise<Blob> {
+    const parsed = new URL(fileUrl, window.location.origin);
+    const pathWithQuery = `${parsed.pathname}${parsed.search || ""}`;
+    const res = await apiClient.get(pathWithQuery, { responseType: "blob" });
+    return res.data as Blob;
+  },
 };

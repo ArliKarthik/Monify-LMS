@@ -25,7 +25,7 @@ export const DocumentService = {
 
   async listMyIdentityDocuments(): Promise<IdentityDocument[]> {
     const res = await apiClient.get("/uploads/identity-documents");
-    const docs = (res.data as any)?.documents;
+    const docs = (res.data as { documents?: unknown })?.documents;
     return Array.isArray(docs) ? (docs as IdentityDocument[]) : [];
   },
 
@@ -35,5 +35,9 @@ export const DocumentService = {
     });
     return res.data as Blob;
   },
-};
 
+  async deleteIdentityDocument(documentId: string) {
+    const res = await apiClient.delete(`/uploads/identity-docs/${documentId}`);
+    return res.data as { message: string };
+  },
+};

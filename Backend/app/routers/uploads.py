@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from app.auth.dependencies import get_current_user, AuthContext
 from app.enums.role import Role
 from app.db.mongodb import db
-from app.enums.user import KYCStatus
+from app.enums.user import UserApprovalStatus
 from app.services.income_slip_parser_service import IncomeSlipParserService
 
 
@@ -111,13 +111,13 @@ async def upload_identity_document(
     if auth.role != Role.USER:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    user = await db.users.find_one({"_id": ObjectId(str(auth.user_id))}, {"kyc_status": 1})
+    user = await db.users.find_one({"_id": ObjectId(str(auth.user_id))}, {"approval_status": 1})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    if user.get("kyc_status") == KYCStatus.COMPLETED:
+    if user.get("approval_status") == UserApprovalStatus.APPROVED:
         raise HTTPException(
             status_code=400,
-            detail="Identity documents are locked after KYC submission and cannot be edited",
+            detail="Identity documents are locked after Bank Manager approval and cannot be edited",
         )
 
     doc_type_norm = (doc_type or "").strip().upper()
@@ -184,6 +184,47 @@ async def upload_identity_document(
         "uploaded_at": doc["uploaded_at"].isoformat(),
         "url": f"{base}/uploads/identity-docs/{result.inserted_id}",
     }
+
+
+@router.delete("/identity-docs/{document_id}", status_code=status.HTTP_200_OK)
+async def delete_identity_document(
+    document_id: str,
+    auth: AuthContext = Depends(get_current_user),
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if not ObjectId.is_valid(document_id):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    user = await db.users.find_one({"_id": ObjectId(str(auth.user_id))}, {"approval_status": 1})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user.get("approval_status") == UserApprovalStatus.APPROVED:
+        raise HTTPException(
+            status_code=400,
+            detail="Identity documents are locked after Bank Manager approval and cannot be deleted",
+        )
+
+    doc = await db.user_documents.find_one({"_id": ObjectId(document_id)})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    if str(doc.get("user_id")) != str(auth.user_id):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    root = _upload_root()
+    rel = doc.get("relative_path") or ""
+    path = root / rel
+    if path.exists() and path.is_file():
+        try:
+            path.unlink()
+        except Exception:
+            # Keep API resilient: DB document removal is the source of truth.
+            pass
+
+    await db.user_documents.delete_one({"_id": ObjectId(document_id)})
+    return {"message": "Document deleted successfully"}
 
 
 @router.get("/identity-documents")
@@ -269,3 +310,27 @@ async def get_income_slip(
         media_type="application/pdf",
         filename=file_name,
     )
+
+
+@router.delete("/income-slip/{file_name}", status_code=status.HTTP_200_OK)
+async def delete_income_slip(
+    file_name: str,
+    auth: AuthContext = Depends(get_current_user),
+):
+    if auth.role != Role.USER:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    if not file_name or "/" in file_name or "\\" in file_name:
+        raise HTTPException(status_code=400, detail="Invalid file name")
+
+    root = _upload_root()
+    path = root / "income_slips" / str(auth.user_id) / file_name
+    if not path.exists() or not path.is_file():
+        raise HTTPException(status_code=404, detail="Income slip file not found")
+
+    try:
+        path.unlink()
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to delete income slip file")
+
+    return {"message": "Income slip deleted successfully"}
