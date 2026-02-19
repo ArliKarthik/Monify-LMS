@@ -29,8 +29,8 @@ export interface LoanApplication {
   income_slip_url: string;
   monthly_income: number;
   occupation: string;
-  pending_emis?: number;
-  previous_loans?: number;
+  pending_emis: number;
+  previous_loans: number;
 }
 
 const mapUser = (data: any): User => ({
