@@ -36,7 +36,7 @@ const DigiPinSetup = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValidAadhaarDigits(aadhaar)) {
-      toast.push({ type: 'error', message: 'Enter Aadhaar in XXXX-XXXX-XXXX format' });
+      toast.push({ type: 'error', message: 'Enter Aadhaar in XXXX XXXX XXXX format' });
       return;
     }
     if (!/^[0-9]{4,6}$/.test(pin)) {
@@ -77,7 +77,7 @@ const DigiPinSetup = () => {
               inputMode="numeric"
               maxLength={14}
               className="w-full border rounded px-3 py-2 mt-1"
-              placeholder="XXXX-XXXX-XXXX"
+              placeholder="XXXX XXXX XXXX"
             />
           </div>
 

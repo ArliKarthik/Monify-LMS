@@ -51,7 +51,7 @@ const Login = ({
     try {
       if (loginType === "user") {
         if (!isValidAadhaarDigits(identifier)) {
-          setError("Aadhaar number must be in XXXX-XXXX-XXXX format");
+          setError("Aadhaar number must be in XXXX XXXX XXXX format");
           setIsLoading(false);
           return;
         }
@@ -154,9 +154,9 @@ const Login = ({
           {/* Login Type Selector */}
           <div className="flex gap-3 mb-6 bg-gray-100 p-1.5 rounded-lg">
             {[
-              { type: "user" as LoginType, label: "User", icon: "👤" },
-              { type: "manager" as LoginType, label: "Manager", icon: "👨‍💼" },
-              { type: "admin" as LoginType, label: "Admin", icon: "👨‍💻" },
+              { type: "user" as LoginType, label: "User"},
+              { type: "manager" as LoginType, label: "Manager"},
+              { type: "admin" as LoginType, label: "Admin"},
             ].map((item) => (
               <button
                 key={item.type}
@@ -173,20 +173,24 @@ const Login = ({
                     : "bg-white text-gray-600 hover:bg-gray-50"
                 }`}
               >
-                <span className="mr-1">{item.icon}</span>
+                <span className="mr-1"></span>
                 {item.label}
               </button>
             ))}
           </div>
 
           {/* Login Form */}
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form
+            onSubmit={handleLogin}
+            className="space-y-5"
+            autoComplete="off"
+          >
             {/* Identifier Input */}
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-3">
-                {loginType === "user" && "👤 Aadhaar Number"}
-                {loginType === "admin" && "👨‍💻 Username"}
-                {loginType === "manager" && "👨‍💼 Manager ID"}
+                {loginType === "user" && "Aadhaar Number"}
+                {loginType === "admin" && "Username"}
+                {loginType === "manager" && "Manager ID"}
               </label>
               <input
                 type="text"
@@ -198,11 +202,12 @@ const Login = ({
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
                 placeholder={
                   loginType === "user"
-                    ? "XXXX-XXXX-XXXX"
+                    ? "XXXX XXXX XXXX"
                     : loginType === "admin"
                     ? "Enter admin username"
                     : "Enter manager ID"
                 }
+                autoComplete="off"
                 required
               />
             </div>
@@ -210,21 +215,23 @@ const Login = ({
             {/* Password Input */}
             <div>
               <label className="flex items-center gap-2 text-gray-700 font-semibold text-sm mb-3">
-                🔐 Password
+                Password
               </label>
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
                   placeholder="Enter password"
+                  className="password-input appearance-none w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all duration-300 bg-gray-50 hover:bg-[#fcfbf6] text-sm"
+                  autoComplete="new-password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  className="absolute inset-y-0 right-4 flex items-center text-gray-500 hover:text-gray-700"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>

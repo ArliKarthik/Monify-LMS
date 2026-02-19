@@ -24,6 +24,21 @@ body {
   background-color: #f9fafb; /* light neutral background */
 }
 
+/* Remove browser-provided password reveal/clear icons so only our eye toggle appears */
+.password-input::-ms-reveal,
+.password-input::-ms-clear {
+  display: none;
+}
+.password-input::-webkit-credentials-auto-fill-button,
+.password-input::-webkit-textfield-decoration-container,
+.password-input::-webkit-clear-button {
+  visibility: hidden;
+  display: none !important;
+}
+.password-input {
+  appearance: none;
+}
+
 /* Toast "Dynamic Island" */
 .toast-island {
   display: flex;
