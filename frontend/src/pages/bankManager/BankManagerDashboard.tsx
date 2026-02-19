@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Eye } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { BankManagerService, type AccountDetails, type ManagerProfile } from "../../services/bankManager.service";
 import { AuthService } from "../../services/auth.service";
@@ -771,51 +772,51 @@ const BankManagerDashboard = () => {
         </div>
 
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <div className="rounded-lg border border-green-100 bg-white p-5 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-slate-500">Total Users</p>
                 <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.total}</p>
               </div>
-              <div className="rounded-2xl bg-blue-100 p-3 text-blue-700 shadow-inner">U</div>
+              <div className="rounded-md bg-blue-100 p-3 text-blue-700 shadow-inner">U</div>
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <div className="rounded-lg border border-green-100 bg-white p-5 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-slate-500">Pending Users</p>
                 <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.pending}</p>
               </div>
-              <div className="rounded-2xl bg-amber-100 p-3 text-amber-700 shadow-inner">P</div>
+              <div className="rounded-md bg-amber-100 p-3 text-amber-700 shadow-inner">P</div>
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <div className="rounded-lg border border-green-100 bg-white p-5 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
                   <p className="text-sm text-slate-500">Approved Users</p>
                   <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.approved}</p>
               </div>
-                <div className="rounded-2xl bg-emerald-100 p-3 text-emerald-700 shadow-inner">A</div>
+                <div className="rounded-md bg-emerald-100 p-3 text-emerald-700 shadow-inner">A</div>
             </div>
           </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+          <div className="rounded-lg border border-green-100 bg-white p-5 shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between">
               <div>
                   <p className="text-sm text-slate-500">Escalated Requests</p>
                   <p className="mt-2 text-3xl font-semibold text-slate-900">{stats.escalatedRequests}</p>
               </div>
-                <div className="rounded-2xl bg-rose-100 p-3 text-rose-700 shadow-inner">E</div>
+                <div className="rounded-md bg-rose-100 p-3 text-rose-700 shadow-inner">E</div>
             </div>
           </div>
         </div>
 
-          <div className="mb-4 rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-sm backdrop-blur">
+          <div className="mb-4 rounded-lg border border-green-100 bg-white p-4 shadow-sm">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-5">
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name, phone, user id"
-                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200 lg:col-span-2"
+                className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm transition-all duration-300 ease-in-out focus:border-green-300 focus:outline-none focus:ring-2 focus:ring-green-100 lg:col-span-2"
             />
 
             <select
@@ -826,7 +827,7 @@ const BankManagerDashboard = () => {
                   approval_status: e.target.value as FilterState["approval_status"],
                 }))
               }
-                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm transition-all duration-300 ease-in-out focus:border-green-300 focus:outline-none focus:ring-2 focus:ring-green-100"
             >
               <option value="ALL">Approval: All</option>
               <option value="PENDING">Approval: Pending</option>
@@ -843,7 +844,7 @@ const BankManagerDashboard = () => {
                   kyc_status: e.target.value as FilterState["kyc_status"],
                 }))
               }
-                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm transition-all duration-300 ease-in-out focus:border-green-300 focus:outline-none focus:ring-2 focus:ring-green-100"
             >
               <option value="ALL">KYC: All</option>
               <option value="PENDING">KYC: Pending</option>
@@ -858,7 +859,7 @@ const BankManagerDashboard = () => {
                   deletion_requested: e.target.value as FilterState["deletion_requested"],
                 }))
               }
-                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm focus:border-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-200"
+                className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm transition-all duration-300 ease-in-out focus:border-green-300 focus:outline-none focus:ring-2 focus:ring-green-100"
             >
               <option value="ALL">Escalated Req: All</option>
               <option value="YES">Escalated Req: Yes</option>
@@ -867,7 +868,7 @@ const BankManagerDashboard = () => {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded border border-gray-200 bg-white">
+        <div className="overflow-hidden rounded-lg border border-green-100 bg-white shadow-sm">
           {loading ? (
             <div className="p-6 text-sm text-gray-500">Loading users...</div>
           ) : error ? (
@@ -875,16 +876,16 @@ const BankManagerDashboard = () => {
           ) : filteredRows.length === 0 ? (
             <div className="p-6 text-sm text-gray-500">No users found.</div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <table className="min-w-full divide-y divide-slate-200 text-sm">
-                <thead className="bg-gradient-to-r from-emerald-50 to-blue-50">
+            <div className="overflow-x-auto bg-white">
+              <table className="min-w-full divide-y divide-green-100 text-sm">
+                <thead className="bg-green-100/95">
                   <tr>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">User</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">KYC</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Approval</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Escalated</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Created</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-slate-600">Actions</th>
+                    <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -911,16 +912,17 @@ const BankManagerDashboard = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-gray-700">{formatDate(row.created_at)}</td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-center">
                         <button
                           type="button"
                           onClick={() => openDetails(row.user_id)}
                           className={
                             row.kyc_edit_requested
-                              ? "font-semibold text-red-600 hover:text-red-700"
-                              : "font-semibold text-green-700 hover:text-green-800"
+                              ? "dashboard-ripple-btn loan-view-btn inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 hover:bg-red-700 hover:shadow-[0_0_0_4px_rgba(239,68,68,0.2)]"
+                              : "dashboard-ripple-btn loan-view-btn inline-flex items-center gap-1.5 rounded-full bg-green-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-all duration-300 ease-in-out hover:-translate-y-0.5 hover:bg-green-700 hover:shadow-[0_0_0_4px_rgba(34,197,94,0.2)]"
                           }
                         >
+                          <Eye size={14} />
                           Review
                         </button>
                       </td>
@@ -934,33 +936,33 @@ const BankManagerDashboard = () => {
 
         {/* Pagination */}
         <div className="flex items-center justify-end mt-4">
-          <div className="flex items-center gap-2">
-            <label className="text-sm">Page size:</label>
+          <div className="flex items-center gap-2 rounded-md border border-green-100 bg-white px-3 py-2 shadow-sm">
+            <label className="text-sm text-gray-600">Page size:</label>
             <select
               value={pageSize}
               onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-              className="border rounded px-2 py-1 text-sm"
+              className="rounded border border-gray-200 px-2 py-1 text-sm outline-none transition-all duration-300 ease-in-out"
             >
               <option value={5}>5</option>
               <option value={10}>10</option>
               <option value={20}>20</option>
             </select>
 
-            <div className="text-sm">
+            <div className="text-sm text-gray-600">
               {total === 0 ? 0 : start + 1} - {Math.min(start + pageSize, total)} of {total}
             </div>
 
             <button
               disabled={page === 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-2 py-1 border rounded text-sm"
+              className="rounded border border-gray-200 px-2 py-1 text-sm transition-all duration-300 ease-in-out disabled:cursor-not-allowed disabled:opacity-40"
             >
               Prev
             </button>
             <button
               disabled={start + pageSize >= total}
               onClick={() => setPage((p) => p + 1)}
-              className="px-2 py-1 border rounded text-sm"
+              className="rounded border border-gray-200 px-2 py-1 text-sm transition-all duration-300 ease-in-out disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>
