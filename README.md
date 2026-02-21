@@ -309,7 +309,7 @@ PYTHON_LMS_3_repo/
 <img width="730" height="991" alt="image" src="https://github.com/user-attachments/assets/9f235d9b-b856-40ef-9c90-43c1c3904170" />
 
 ### User Dashboard
-<img width="1873" height="1005" alt="image" src="https://github.com/user-attachments/assets/487620a4-1395-4142-a6a2-c87908c4ec00" />
+<img width="1890" height="1006" alt="image" src="https://github.com/user-attachments/assets/464c3e01-831d-4be9-9964-80ed4d83a01e" />
 
 ### Bank Manager Dashboard
 <img width="800" height="425" alt="image" src="https://github.com/user-attachments/assets/00ae0090-0365-4422-8111-b229788a9d68" />
