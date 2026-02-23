@@ -337,6 +337,22 @@ class LoanManagerService:
             "timestamp": datetime.utcnow()
         })
 
+        # Notify admin portal so escalations are visible immediately.
+        try:
+            await db.admin_notifications.insert_one({
+                "type": "LOAN_ESCALATED",
+                "loan_id": ObjectId(loan_id),
+                "user_id": loan.get("user_id"),
+                "manager_id": ObjectId(manager_id),
+                "message": "Loan escalated to admin for review",
+                "reason": reason,
+                "is_read": False,
+                "created_at": datetime.utcnow(),
+            })
+        except Exception:
+            # Notification failures must not block escalation.
+            pass
+
     # =====================================================
     # AUTO APPROVED CONFIRMATION
     # =====================================================
@@ -707,11 +723,11 @@ class LoanManagerService:
 
         return pdf_bytes, f"Monify_NOC_{loan_id}.pdf"
     # =====================================================
-    # LIST FINALIZED LOANS
+    # LIST LOAN HISTORY (CLOSED ONLY)
     # =====================================================
     async def list_finalized_loans(self):
         cursor = self.loan_app_repo.collection.find({
-            "status": LoanApplicationStatus.FINALIZED
+            "status": LoanApplicationStatus.CLOSED
         })
 
         result = []
@@ -734,6 +750,9 @@ class LoanManagerService:
                 "interest_rate": convert_decimal(loan.get("interest_rate")),
                 "emi_preview": convert_decimal(loan.get("emi_preview")),
                 "cibil_score": loan.get("cibil_score"),
+                "loan_status": loan.get("status"),
+                "system_decision": loan.get("system_decision"),
+                "applied_at": loan.get("applied_at"),
                 "finalized_at": loan.get("finalized_at"),
                 "finalized_by": str(loan.get("finalized_by"))
                 if loan.get("finalized_by") else None,

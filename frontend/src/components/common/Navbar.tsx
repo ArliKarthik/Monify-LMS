@@ -5,6 +5,7 @@ import logo from "../../assets/monify-logo.png";
 import { AuthService } from "../../services/auth.service";
 import apiClient from "../../services/api.client";
 import { QueryService } from "../../services/query.service";
+import { AdminService } from "../../services/admin.service";
 import type { Role } from "../../types/auth";
 
 interface Props {
@@ -18,6 +19,7 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
   const [internalRole, setInternalRole] = useState<Role | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [queryUnreadCount, setQueryUnreadCount] = useState(0);
+  const [adminEscalationUnreadCount, setAdminEscalationUnreadCount] = useState(0);
 
   const role = propRole ?? internalRole;
   const setRole = propSetRole ?? setInternalRole;
@@ -85,6 +87,28 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
         if (active) setQueryUnreadCount(data.total_unread || 0);
       } catch {
         if (active) setQueryUnreadCount(0);
+      }
+    };
+    void refresh();
+    const t = window.setInterval(() => void refresh(), 5000);
+    return () => {
+      active = false;
+      window.clearInterval(t);
+    };
+  }, [role]);
+
+  useEffect(() => {
+    if (role !== "ADMIN") {
+      setAdminEscalationUnreadCount(0);
+      return;
+    }
+    let active = true;
+    const refresh = async () => {
+      try {
+        const data = await AdminService.getNotifications({ unread_only: true, active_only: true, limit: 100 });
+        if (active) setAdminEscalationUnreadCount(Array.isArray(data) ? data.length : 0);
+      } catch {
+        if (active) setAdminEscalationUnreadCount(0);
       }
     };
     void refresh();
@@ -230,6 +254,11 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
                         {queryUnreadCount}
                       </span>
                     )}
+                    {role === "ADMIN" && item.label === "Escalated Loans" && adminEscalationUnreadCount > 0 && (
+                      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        {adminEscalationUnreadCount}
+                      </span>
+                    )}
                   </span>
                 </Link>
               ))}
@@ -293,7 +322,19 @@ const Navbar = ({ role: propRole, setRole: propSetRole }: Props) => {
                       : ""
                   }`}
                 >
-                  {item.label}
+                  <span className="inline-flex items-center gap-2">
+                    {item.label}
+                    {role === "BANK_MANAGER" && item.label === "Queries" && queryUnreadCount > 0 && (
+                      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        {queryUnreadCount}
+                      </span>
+                    )}
+                    {role === "ADMIN" && item.label === "Escalated Loans" && adminEscalationUnreadCount > 0 && (
+                      <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        {adminEscalationUnreadCount}
+                      </span>
+                    )}
+                  </span>
                 </Link>
               ))}
 
