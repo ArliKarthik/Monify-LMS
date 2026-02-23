@@ -27,6 +27,20 @@ export interface AdminLoanDecision {
   reason?: string;
 }
 
+export interface AdminNotificationItem {
+  notification_id: string;
+  type: string;
+  message: string;
+  loan_id?: string | null;
+  user_id?: string | null;
+  user_name?: string | null;
+  manager_id?: string | null;
+  manager_name?: string | null;
+  reason?: string | null;
+  is_read: boolean;
+  created_at?: string | null;
+}
+
 // ============================================
 // Admin Service
 // ============================================
@@ -110,6 +124,14 @@ export const AdminService = {
       `/admin/loans/${loanId}/decision`,
       decision
     );
+    return response.data;
+  },
+  async getNotifications(params?: { unread_only?: boolean; active_only?: boolean; limit?: number }) {
+    const response = await apiClient.get<AdminNotificationItem[]>("/admin/notifications", { params });
+    return response.data;
+  },
+  async markAllNotificationsRead() {
+    const response = await apiClient.patch("/admin/notifications/read-all");
     return response.data;
   },
   // ================================

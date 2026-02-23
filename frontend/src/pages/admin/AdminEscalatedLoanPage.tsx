@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { AdminService } from "../../services/admin.service";
 import type { LoanApplicationDTO } from "../../types/loan";
+import type { AdminNotificationItem } from "../../services/admin.service";
 import noDataImg from "../../assets/no-data.png";
 
 const EscalatedLoansPage = () => {
   const [users, setUsers] = useState<{ userId: string; name: string }[]>([]);
   const [loans, setLoans] = useState<LoanApplicationDTO[]>([]);
+  const [notifications, setNotifications] = useState<AdminNotificationItem[]>([]);
   const [selectedLoan, setSelectedLoan] = useState<LoanApplicationDTO | null>(null);
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
@@ -19,8 +21,10 @@ const EscalatedLoansPage = () => {
         AdminService.getEscalatedLoans(),
         AdminService.listUsers(),
       ]);
+      const notificationData = await AdminService.getNotifications({ unread_only: true, active_only: true, limit: 5 });
 
       setLoans(loansData);
+      setNotifications(notificationData);
 
       const mappedUsers = usersData.map((u: any) => ({
         userId: u.user_id,
@@ -34,7 +38,15 @@ const EscalatedLoansPage = () => {
   };
 
   useEffect(() => {
-    fetchData();
+    const init = async () => {
+      try {
+        await AdminService.markAllNotificationsRead();
+      } catch {
+        // Non-blocking: page data should still load even if mark-read fails.
+      }
+      await fetchData();
+    };
+    void init();
   }, []);
 
   // Create lookup map for user names
@@ -82,6 +94,23 @@ const EscalatedLoansPage = () => {
       <h2 className="text-xl font-semibold mb-4">
         Escalated Loan Requests
       </h2>
+
+      {notifications.length > 0 && (
+        <div className="mb-4 rounded border border-amber-200 bg-amber-50 p-3">
+          <div className="mb-2 text-sm font-semibold text-amber-900">
+            Escalation Notifications ({notifications.length})
+          </div>
+          <ul className="space-y-2 text-sm text-amber-900">
+            {notifications.map((n) => (
+              <li key={n.notification_id} className="rounded bg-white/70 px-2 py-1">
+                {n.user_name ?? n.user_id ?? "User"} loan escalated
+                {n.manager_name ? ` by ${n.manager_name}` : ""}
+                {n.created_at ? ` (${new Date(n.created_at).toLocaleString()})` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <table className="w-full border rounded">
         <thead className="bg-gray-100">

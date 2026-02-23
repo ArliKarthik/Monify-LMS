@@ -14,6 +14,7 @@ from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.transaction_repository import TransactionRepository
 from app.utils.mongo_serializer import serialize_mongo
 from app.services.noc_pdf_service import NOCPdfService
+from app.db.mongodb import db
 
 
 class AdminService:
@@ -492,3 +493,71 @@ class AdminService:
             "remarks": reason,
             "timestamp": datetime.utcnow()
         })
+
+        # Resolve related escalation notifications once admin has decided.
+        await db.admin_notifications.update_many(
+            {"loan_id": ObjectId(loan_id)},
+            {"$set": {"is_read": True, "read_at": datetime.utcnow(), "resolved_at": datetime.utcnow()}},
+        )
+
+    async def list_notifications(self, unread_only: bool = False, limit: int = 25, active_only: bool = True):
+        query = {}
+        if unread_only:
+            query["is_read"] = {"$ne": True}
+
+        cursor = (
+            db.admin_notifications
+            .find(query)
+            .sort("created_at", -1)
+            .limit(limit)
+        )
+
+        items = []
+        async for item in cursor:
+            loan_id = item.get("loan_id")
+            if active_only and loan_id:
+                loan = await self.loan_repo.collection.find_one(
+                    {"_id": loan_id},
+                    {"escalated": 1},
+                )
+                if not loan or not loan.get("escalated", False):
+                    continue
+
+            user_name = None
+            manager_name = None
+
+            user_id = item.get("user_id")
+            manager_id = item.get("manager_id")
+
+            if user_id:
+                user = await self.user_repo.find_by_id(str(user_id))
+                if user:
+                    user_name = user.get("name")
+
+            if manager_id:
+                manager = await self.manager_repo.find_by_id(str(manager_id))
+                if manager:
+                    manager_name = manager.get("name")
+
+            items.append({
+                "notification_id": str(item.get("_id")),
+                "type": item.get("type"),
+                "message": item.get("message"),
+                "loan_id": str(loan_id) if loan_id else None,
+                "user_id": str(user_id) if user_id else None,
+                "user_name": user_name,
+                "manager_id": str(manager_id) if manager_id else None,
+                "manager_name": manager_name,
+                "reason": item.get("reason"),
+                "is_read": item.get("is_read", False),
+                "created_at": item.get("created_at").isoformat() if item.get("created_at") else None,
+            })
+
+        return items
+
+    async def mark_all_notifications_read(self):
+        result = await db.admin_notifications.update_many(
+            {"is_read": {"$ne": True}},
+            {"$set": {"is_read": True, "read_at": datetime.utcnow()}},
+        )
+        return {"updated": result.modified_count}

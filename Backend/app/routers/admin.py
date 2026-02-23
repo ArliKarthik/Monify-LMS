@@ -324,6 +324,39 @@ async def decide_escalated_loan(
     return {"message": "Admin decision applied to escalated loan"}
 
 
+@router.get("/notifications")
+async def list_admin_notifications(
+    unread_only: bool = Query(False),
+    active_only: bool = Query(True),
+    limit: int = Query(25, ge=1, le=100),
+    auth: AuthContext = Depends(get_current_user),
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    notifications = await service.list_notifications(
+        unread_only=unread_only,
+        active_only=active_only,
+        limit=limit,
+    )
+    return serialize_mongo(notifications)
+
+@router.patch("/notifications/read-all")
+async def mark_admin_notifications_read(
+    auth: AuthContext = Depends(get_current_user),
+):
+    if auth.role != Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    return await service.mark_all_notifications_read()
+
+
 @router.get("/loans/{loan_id}/noc")
 async def get_loan_noc(
     loan_id: str,
